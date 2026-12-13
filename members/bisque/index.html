@@ -34,6 +34,12 @@
 
           <section class="agreement-section" aria-labelledby="pieces-heading">
             <h2 id="pieces-heading">This month</h2>
+            <form class="member-form" id="month-form">
+              <label class="field">
+                <span>Month</span>
+                <select name="month" id="month-select"></select>
+              </label>
+            </form>
             <p class="field-note" id="month-total"></p>
             <p class="field-note" id="pieces-empty" hidden>
               You haven't logged any firings this month.
@@ -44,6 +50,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
-    <script type="module" src="/members/bisque/bisque.js?v=7"></script>
+    <script type="module" src="/members/bisque/bisque.js?v=8"></script>
   </body>
 </html>

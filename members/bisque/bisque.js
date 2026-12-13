@@ -90,6 +90,7 @@ pieceForm.addEventListener("submit", async (event) => {
     if (error) throw error;
 
     pieceForm.reset();
+    monthSelect.value = monthKey();
     pieceFields.reset();
     setStatus(
       pieceForm,
@@ -234,10 +235,32 @@ const renderEditForm = (piece) => {
   return form;
 };
 
-// Only this month's firings show (New York months); earlier ones are kept
-// for the studio but not listed here.
+// The month dropdown lists this month (the default) and every earlier month
+// the member logged something in. New York months.
+const monthSelect = document.querySelector("#month-select");
+monthSelect.addEventListener("change", () => loadPieces());
+
+async function loadMonths() {
+  const { data, error } = await supabase
+    .from("pieces")
+    .select("submitted_at")
+    .eq("user_id", currentUser.id);
+  if (error) console.error(error);
+  const current = monthKey();
+  const chosen = monthSelect.value || current;
+  const months = [...new Set([current, chosen, ...(data ?? []).map((row) => monthKey(new Date(row.submitted_at)))])]
+    .sort()
+    .reverse();
+  monthSelect.replaceChildren(
+    ...months.map((month) => new Option(month === current ? `This month (${monthLabel(month)})` : monthLabel(month), month)),
+  );
+  monthSelect.value = chosen;
+}
+
 async function loadPieces() {
-  const month = monthKey();
+  await loadMonths();
+  const month = monthSelect.value;
+  const isCurrent = month === monthKey();
   const { start, end } = monthRange(month);
   // Filter to this member: admins can read everyone's pieces.
   const { data: pieces, error } = await supabase
@@ -264,7 +287,9 @@ async function loadPieces() {
     data?.forEach(({ path, signedUrl }) => signedUrl && signedUrls.set(path, signedUrl));
   }
 
-  document.querySelector("#pieces-heading").textContent = `This month (${monthLabel(month)})`;
+  document.querySelector("#pieces-heading").textContent = isCurrent
+    ? `This month (${monthLabel(month)})`
+    : monthLabel(month);
   const total =
     pieces.reduce(
       (sum, piece) =>
@@ -276,8 +301,10 @@ async function loadPieces() {
     ) / 100;
   const monthTotal = document.querySelector("#month-total");
   monthTotal.hidden = !pieces.length;
-  monthTotal.textContent = `${pieces.length} firing${pieces.length === 1 ? "" : "s"} · ${formatMoney(total)} so far this month`;
-  piecesEmpty.textContent = "You haven't logged any firings this month.";
+  monthTotal.textContent = `${pieces.length} firing${pieces.length === 1 ? "" : "s"} · ${formatMoney(total)}${isCurrent ? " so far this month" : " in all"}`;
+  piecesEmpty.textContent = isCurrent
+    ? "You haven't logged any firings this month."
+    : `You didn't log any firings in ${monthLabel(month)}.`;
   piecesEmpty.hidden = pieces.length > 0;
   pieceList.replaceChildren(
     ...pieces.map((piece) =>
