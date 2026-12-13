@@ -266,6 +266,8 @@ const bucket = (name) => ({
 export const supabase = {
   from: (table) => new Query(table),
   rpc: (name, args = {}) => request("POST", `rpc/${name}`, args),
+  // Other Worker endpoints, e.g. api("billing/send", { month }).
+  api: (path, body = {}) => request("POST", path, body),
   auth,
   storage: { from: bucket },
 };

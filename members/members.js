@@ -34,7 +34,8 @@ if (new URLSearchParams(window.location.search).has("expired")) {
   history.replaceState(null, "", window.location.pathname);
 }
 
-let authView = "login";
+// The "you've been added" email links to /members/?signup.
+let authView = new URLSearchParams(window.location.search).has("signup") ? "signup" : "login";
 
 const showAuthView = (view) => {
   authView = view;

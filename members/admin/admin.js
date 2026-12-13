@@ -30,6 +30,9 @@ const memberList = document.querySelector("#member-list");
 const membersEmpty = document.querySelector("#members-empty");
 const monthInput = document.querySelector("#month-form").month;
 const monthTotal = document.querySelector("#month-total");
+const zelleForm = document.querySelector("#zelle-form");
+const sendBillsForm = document.querySelector("#send-bills-form");
+const sendBillsButton = document.querySelector("#send-bills-button");
 
 if (!supabase) {
   showNotConfigured();
@@ -178,13 +181,18 @@ const renderPiece = (piece) => {
   return item;
 };
 
-const renderMember = (member, pieces) => {
+const renderMember = (member, pieces, bill) => {
   const details = el("details", "admin-member");
   const summary = el("summary");
   summary.append(
     el("strong", null, member.full_name || member.email),
     el("span", "admin-member-meta", countSummary(pieces)),
   );
+  if (bill) {
+    summary.append(
+      el("span", "admin-member-meta", `Billed ${formatMoney(bill.total_cents / 100)} on ${shortDate(bill.sent_at)}`),
+    );
+  }
   const body = el("div", "admin-member-body");
   body.append(el("p", "field-note", member.email));
   if (pieces.length) {
@@ -199,7 +207,11 @@ const renderMember = (member, pieces) => {
 async function loadMembers() {
   const month = monthInput.value || monthKey();
   const { start, end } = monthRange(month);
-  const [{ data: members, error }, { data: pieces, error: piecesError }] = await Promise.all([
+  const [
+    { data: members, error },
+    { data: pieces, error: piecesError },
+    { data: bills },
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, email")
@@ -211,6 +223,7 @@ async function loadMembers() {
       .gte("submitted_at", start)
       .lt("submitted_at", end)
       .order("submitted_at", { ascending: false }),
+    supabase.from("monthly_bills").select("user_id, total_cents, sent_at").eq("month", month),
   ]);
   if (error || piecesError) {
     console.error(error ?? piecesError);
@@ -219,6 +232,8 @@ async function loadMembers() {
     return;
   }
 
+  sendBillsButton.textContent = `Email bills for ${monthLabel(month)}`;
+  const billFor = new Map((bills ?? []).map((bill) => [bill.user_id, bill]));
   monthTotal.textContent = pieces.length
     ? `${monthLabel(month)}: ${firingCount(pieces.length)} · ${formatMoney(totalCost(pieces))} in all`
     : `${monthLabel(month)}: no firings logged.`;
@@ -231,12 +246,64 @@ async function loadMembers() {
         renderMember(
           member,
           pieces.filter((piece) => piece.user_id === member.id),
+          billFor.get(member.id),
         ),
       );
       return item;
     }),
   );
 }
+
+// Billing ------------------------------------------------------------------------
+
+async function loadZelle() {
+  const { data } = await supabase.from("settings").select("value").eq("key", "zelle_id").maybeSingle();
+  zelleForm.zelle_id.value = data?.value ?? "";
+}
+
+zelleForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  withForm(zelleForm, "Saving…", async () => {
+    const { error } = await supabase
+      .from("settings")
+      .update({ value: zelleForm.zelle_id.value.trim() })
+      .eq("key", "zelle_id");
+    if (error) {
+      console.error(error);
+      setStatus(zelleForm, "Couldn't save. Please try again.", true);
+    } else {
+      setStatus(zelleForm, "Zelle ID saved. It will appear on bills.");
+    }
+  });
+});
+
+sendBillsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const month = monthInput.value || monthKey();
+  if (!window.confirm(`Email bills for ${monthLabel(month)} to members who haven't been billed for it yet?`)) return;
+  withForm(sendBillsForm, "Sending bills…", async () => {
+    const { data, error } = await supabase.api("billing/send", { month });
+    if (error) {
+      console.error(error);
+      setStatus(sendBillsForm, "Couldn't send bills. Please try again.", true);
+      return;
+    }
+    let message;
+    if (!data.emailConfigured) {
+      message = "Email isn't set up yet, so no bills were sent.";
+    } else if (data.failed) {
+      message = `Sent ${data.sent} bill${data.sent === 1 ? "" : "s"}; ${data.failed} couldn't be sent. Please try again.`;
+    } else if (data.sent) {
+      message = `Sent ${data.sent} bill${data.sent === 1 ? "" : "s"} for ${monthLabel(month)}.`;
+    } else {
+      message = data.alreadyBilled
+        ? `No bills to send: everyone with firings in ${monthLabel(month)} has already been billed.`
+        : `No firings were logged in ${monthLabel(month)}, so there's nothing to bill.`;
+    }
+    setStatus(sendBillsForm, message, Boolean(data.failed) || !data.emailConfigured);
+    loadMembers();
+  });
+});
 
 monthInput.value = monthKey();
 monthInput.max = monthKey();
@@ -255,4 +322,5 @@ requireMember(async (user) => {
   adminView.hidden = false;
   loadRegistrations();
   loadMembers();
+  loadZelle();
 });

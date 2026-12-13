@@ -27,14 +27,16 @@
   "vars": {
     // Emails that can sign up without a registration and get studio admin.
     "ADMIN_EMAILS": "evpotterycollective@gmail.com",
-    // Sender for password reset emails (Cloudflare Email Sending; the domain
-    // must be onboarded under Email > Email Sending in the dashboard).
+    // Sender for password reset emails, sent through Resend (the domain is
+    // verified there; the API key is the RESEND_API_KEY secret).
     "EMAIL_FROM": "members@eastvillagepottery.com",
-    "EMAIL_FROM_NAME": "East Village Pottery Collective"
+    "EMAIL_FROM_NAME": "East Village Pottery Collective",
+    // Used for links in the monthly bills (sent from the cron trigger).
+    "SITE_URL": "https://eastvillagepottery.com"
   },
-  "send_email": [
-    { "name": "EMAIL", "allowed_sender_addresses": ["members@eastvillagepottery.com"] }
-  ],
+  // Monthly bills: daily at 03:55 and 04:55 UTC, one of which is 11:55pm in
+  // New York; worker/billing.js sends only on the month's last day.
+  "triggers": { "crons": ["55 3 * * *", "55 4 * * *"] },
   "routes": [
     { "pattern": "eastvillagepottery.com", "custom_domain": true },
     { "pattern": "www.eastvillagepottery.com", "custom_domain": true }

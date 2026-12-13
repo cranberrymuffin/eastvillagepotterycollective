@@ -45,6 +45,23 @@
             <ul class="registration-list" id="registration-list"></ul>
           </section>
 
+          <section class="agreement-section" aria-labelledby="billing-heading">
+            <h2 id="billing-heading">Billing</h2>
+            <p>
+              Bills go out automatically at 11:55pm on the last day of each
+              month: every member who logged firings that month is emailed an
+              itemized bill with their total and where to pay.
+            </p>
+            <form class="member-form" id="zelle-form">
+              <label class="field">
+                <span>Zelle ID (email or phone) shown on bills</span>
+                <input type="text" name="zelle_id" autocomplete="off" maxlength="100" />
+              </label>
+              <button class="button" type="submit">Save Zelle ID</button>
+              <p class="form-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+
           <section class="agreement-section" aria-labelledby="members-heading">
             <h2 id="members-heading">Firing logs</h2>
             <p>
@@ -59,6 +76,18 @@
               </label>
             </form>
             <p class="field-note" id="month-total"></p>
+            <form class="member-form" id="send-bills-form">
+              <button class="button button-quiet" type="submit" id="send-bills-button">
+                Email bills for this month
+              </button>
+              <p class="field-note">
+                Sends a bill to each member with firings in the month shown
+                who hasn't been billed for it yet. You don't need this
+                normally, since bills go out on their own at month's end; use
+                it to send early or catch someone up.
+              </p>
+              <p class="form-status" role="status" aria-live="polite"></p>
+            </form>
             <p class="field-note" id="members-empty" hidden>No members yet.</p>
             <ul class="admin-member-list" id="member-list"></ul>
           </section>
@@ -66,6 +95,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
-    <script type="module" src="/members/admin/admin.js?v=11"></script>
+    <script type="module" src="/members/admin/admin.js?v=12"></script>
   </body>
 </html>

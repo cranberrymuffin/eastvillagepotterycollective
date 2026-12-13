@@ -76,6 +76,22 @@ export const TABLES = {
     remove: { allow: (row, me) => row.user_id === me.id },
   },
 
+  // Studio settings (the Zelle ID on bills). Only the studio reads or
+  // changes them; rows are created by migrations.
+  settings: {
+    columns: ["key", "value"],
+    noId: true,
+    read: adminOnly,
+    update: { columns: () => ["value"], allow: (_row, me) => me.isAdmin },
+  },
+
+  // Bills already emailed, written by the Worker's billing job.
+  monthly_bills: {
+    columns: ["user_id", "month", "firing_count", "total_cents", "sent_at"],
+    noId: true,
+    read: ownOrAdmin("user_id"),
+  },
+
   member_registrations: {
     columns: ["email", "full_name", "registered_at"],
     noId: true,

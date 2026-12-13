@@ -3,6 +3,8 @@
 import { handleAuth, currentUser, AuthError } from "./auth.js";
 import { runQuery } from "./db.js";
 import { PolicyError } from "./policies.js";
+import { sendMonthlyBills, monthToBillNow } from "./billing.js";
+import { sendEmail } from "./email.js";
 
 const PHOTO_BUCKET = "piece-photos";
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
@@ -72,7 +74,24 @@ async function handleStorage(env, request, me, path) {
   throw new PolicyError("Not found", "not_found", 404);
 }
 
-async function handleApi(env, request, url) {
+// "You've been added": sent when the studio registers a member's email.
+const sendInvite = (env, origin, registration) =>
+  sendEmail(env, {
+    to: registration.email,
+    subject: "Create your East Village Pottery Collective members account",
+    text: [
+      `Hi ${registration.full_name || "there"},`,
+      "",
+      "The studio has added you to the East Village Pottery Collective members portal, where you log your firings.",
+      "",
+      `Create your account here, using this email address (${registration.email}) and a password of your choice:`,
+      `${origin}/members/?signup`,
+      "",
+      "See you at the studio!",
+    ].join("\n"),
+  });
+
+async function handleApi(env, request, url, ctx) {
   if (request.method !== "GET" && !sameOrigin(request)) {
     return errorBody("forbidden_origin", "Cross-site request refused", 403);
   }
@@ -84,7 +103,18 @@ async function handleApi(env, request, url) {
     return json(result.body, 200, result.cookie ? { "Set-Cookie": result.cookie } : {});
   }
   if (path === "db" && request.method === "POST") {
-    return json({ data: await runQuery(env, requireMember(me), await request.json()) });
+    const query = await request.json();
+    const data = await runQuery(env, requireMember(me), query);
+    // A newly registered member is told to create their account.
+    if (query.table === "member_registrations" && query.action === "insert") {
+      ctx.waitUntil(Promise.all(data.map((registration) => sendInvite(env, url.origin, registration))));
+    }
+    return json({ data });
+  }
+  if (path === "billing/send" && request.method === "POST") {
+    if (!requireMember(me).isAdmin) throw new PolicyError("Only the studio can send bills");
+    const { month } = await request.json();
+    return json({ data: await sendMonthlyBills(env, month) });
   }
   if (path.startsWith(`storage/${PHOTO_BUCKET}/`)) {
     return handleStorage(env, request, me, decodeURIComponent(path.slice(`storage/${PHOTO_BUCKET}/`.length)));
@@ -93,7 +123,7 @@ async function handleApi(env, request, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // www.eastvillagepottery.com -> eastvillagepottery.com, as GitHub Pages did.
     if (url.hostname.startsWith("www.")) {
@@ -102,7 +132,7 @@ export default {
     }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
-      return await handleApi(env, request, url);
+      return await handleApi(env, request, url, ctx);
     } catch (error) {
       if (error instanceof AuthError || error instanceof PolicyError) {
         return errorBody(error.code, error.message, error.status);
@@ -112,5 +142,15 @@ export default {
       console.error(error);
       return errorBody("unexpected_failure", "Something went wrong", 500);
     }
+  },
+
+  // Cron trigger (wrangler.jsonc): at 11:55pm New York time on the last
+  // day of the month, bill that month's firings.
+  async scheduled(controller, env, ctx) {
+    const month = monthToBillNow(new Date(controller.scheduledTime));
+    if (!month) return;
+    ctx.waitUntil(
+      sendMonthlyBills(env, month).then((result) => console.log("Monthly bills", JSON.stringify(result))),
+    );
   },
 };
