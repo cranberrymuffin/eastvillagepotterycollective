@@ -1,7 +1,7 @@
 // Monthly statements: membership fee (from membership_periods) plus firing
 // fees for the pieces logged that month. Used by the Invoices page and the
 // studio admin page.
-import { el } from "./shared.js?v=3";
+import { el } from "./shared.js?v=4";
 import {
   TIERS,
   STUDIO_TIME_ZONE,

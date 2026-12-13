@@ -10,7 +10,7 @@ import {
   isSessionGone,
   endStaleSession,
   verifySession,
-} from "../shared.js?v=3";
+} from "../shared.js?v=4";
 import { TIERS, formatPlainDate } from "../studio.js?v=3";
 import "../components/tier-picker.js?v=2";
 import "../components/payment-fields.js";
@@ -26,7 +26,7 @@ const passwordForm = document.querySelector("#password-form");
 
 if (!supabase) {
   showNotConfigured();
-  throw new Error("Supabase is not configured in /members/config.js");
+  throw new Error("Members API client is missing");
 }
 
 let user = null;
@@ -100,7 +100,7 @@ const start = async (sessionUser) => {
 };
 
 supabase.auth.onAuthStateChange((_event, session) => {
-  // Defer so Supabase calls made in response don't deadlock the auth lock.
+  // Deferred so handlers run after the login state has settled.
   setTimeout(() => {
     announceAuthChange();
     if (!session) {
@@ -200,8 +200,8 @@ emailForm.addEventListener("submit", (event) => {
     } else if (data.user.email === email) {
       setStatus(emailForm, "Email updated.");
     } else {
-      // Supabase emails a confirmation link first (to both addresses when
-      // "secure email change" is on); the change applies once it's clicked.
+      // Not used now (email changes apply straight away); kept in case
+      // email confirmation is added.
       setStatus(
         emailForm,
         `We've sent a confirmation link to ${email}. Your email changes once you click it (you may also get a link at your current address).`,

@@ -1,0 +1,43 @@
+// East Village Pottery Collective site + members portal on Cloudflare.
+// Static pages are served as assets; /api/* runs worker/index.js.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "evpc-site",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // Every request runs the Worker first, so www can redirect to the apex.
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "evpc-members",
+      "database_id": "5e753958-32ee-4108-b9dd-376b2f552c6a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "evpc-piece-photos" }
+  ],
+  "vars": {
+    // Emails that can sign up without a registration and get studio admin.
+    "ADMIN_EMAILS": "evpotterycollective@gmail.com",
+    // Sender for password reset emails (Cloudflare Email Sending; the domain
+    // must be onboarded under Email > Email Sending in the dashboard).
+    "EMAIL_FROM": "members@eastvillagepottery.com",
+    "EMAIL_FROM_NAME": "East Village Pottery Collective"
+  },
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["members@eastvillagepottery.com"] }
+  ],
+  "routes": [
+    { "pattern": "eastvillagepottery.com", "custom_domain": true },
+    { "pattern": "www.eastvillagepottery.com", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

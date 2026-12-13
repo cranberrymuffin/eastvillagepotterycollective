@@ -1,0 +1,14 @@
+worker/
+migrations/
+supabase/
+node_modules/
+package.json
+package-lock.json
+wrangler.jsonc
+.omc/
+.wrangler/
+.dev.vars
+.git
+.gitignore
+.assetsignore
+CNAME

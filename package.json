@@ -1,0 +1,23 @@
+{
+  "name": "eastvillagepotterycollective",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply evpc-members --local",
+    "db:migrate:remote": "wrangler d1 migrations apply evpc-members --remote",
+    "deploy": "wrangler deploy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cranberrymuffin/eastvillagepotterycollective.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/cranberrymuffin/eastvillagepotterycollective/issues"
+  },
+  "homepage": "https://github.com/cranberrymuffin/eastvillagepotterycollective#readme",
+  "devDependencies": {
+    "wrangler": "^4.158.0"
+  },
+  "private": true
+}

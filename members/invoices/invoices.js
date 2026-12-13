@@ -4,7 +4,7 @@ import {
   requireMember,
   loadProfile,
   el,
-} from "../shared.js?v=3";
+} from "../shared.js?v=4";
 import {
   PIECE_COLUMNS,
   PERIOD_COLUMNS,
@@ -25,7 +25,7 @@ const pastEmpty = document.querySelector("#past-empty");
 
 if (!supabase) {
   showNotConfigured();
-  throw new Error("Supabase is not configured in /members/config.js");
+  throw new Error("Members API client is missing");
 }
 
 const showLoadError = (error) => {

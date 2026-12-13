@@ -10,7 +10,7 @@ import {
   verifySession,
   arrivedFromInvite,
   forgetAdmin,
-} from "./shared.js?v=3";
+} from "./shared.js?v=4";
 import "./components/member-feed.js?v=2";
 import "./components/event-calendar.js?v=3";
 
@@ -23,7 +23,7 @@ const resendButton = document.querySelector("#resend-confirmation");
 
 if (!supabase) {
   showNotConfigured();
-  throw new Error("Supabase is not configured in /members/config.js");
+  throw new Error("Members API client is missing");
 }
 
 let currentUser = null;
@@ -74,7 +74,7 @@ const showSignedIn = async (user) => {
 };
 
 supabase.auth.onAuthStateChange((event, session) => {
-  // Defer so Supabase calls made in response don't deadlock the auth lock.
+  // Deferred so handlers run after the login state has settled.
   setTimeout(() => {
     announceAuthChange();
     // Arrived from a "reset your password" email: set it on My account.
@@ -168,8 +168,7 @@ document.querySelector("#forgot-password").addEventListener("click", () => {
 });
 
 // Only emails the studio registered on the Members page can sign up; the
-// database refuses the rest (require_registration), which Supabase reports
-// as a generic server error.
+// server refuses the rest with the code "not_registered".
 signupForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(signupForm);
@@ -186,19 +185,15 @@ signupForm.addEventListener("submit", (event) => {
       let message = authErrorMessage(error);
       if (error.code === "user_already_exists") {
         message = "You already have an account. Log in instead.";
-      } else if (error.status === 500 || error.code === "unexpected_failure") {
+      } else if (error.code === "not_registered") {
         message =
           "That email hasn't been registered by the studio. Check it's the email you gave the studio, or ask them to add you.";
       }
       setStatus(signupForm, message, true);
-    } else if (result.user?.identities?.length === 0) {
-      // Supabase hides whether an email is registered by returning a user
-      // with no identities instead of an error.
-      setStatus(signupForm, "You already have an account. Log in instead.", true);
     } else {
       signupForm.reset();
-      // With email confirmation off, signUp logs the member straight in and
-      // onAuthStateChange shows the home page.
+      // signUp logs the member straight in and onAuthStateChange shows the
+      // home page.
       setStatus(
         signupForm,
         result.session

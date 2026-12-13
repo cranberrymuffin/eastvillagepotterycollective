@@ -11,7 +11,7 @@ import {
   memberName,
   renderByline,
   el,
-} from "../shared.js?v=3";
+} from "../shared.js?v=4";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_CHIPS = 2;

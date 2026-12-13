@@ -9,7 +9,7 @@ import {
   setStatus,
   withForm,
   el,
-} from "../shared.js?v=3";
+} from "../shared.js?v=4";
 import { TIERS, STUDIO_TIME_ZONE, formatPlainDate } from "../studio.js?v=3";
 import "../components/tier-picker.js?v=2";
 
@@ -21,7 +21,7 @@ const membersEmpty = document.querySelector("#members-empty");
 
 if (!supabase) {
   showNotConfigured();
-  throw new Error("Supabase is not configured in /members/config.js");
+  throw new Error("Members API client is missing");
 }
 
 // Messages for the database's checks on tier history.

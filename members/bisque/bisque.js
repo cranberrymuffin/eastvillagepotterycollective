@@ -6,7 +6,7 @@ import {
   setStatus,
   withForm,
   el,
-} from "../shared.js?v=3";
+} from "../shared.js?v=4";
 import { formatVolume, formatPieceNumber, PIECE_STATUSES } from "../studio.js?v=4";
 import "../components/piece-fields.js";
 
@@ -21,7 +21,7 @@ const piecesEmpty = document.querySelector("#pieces-empty");
 
 if (!supabase) {
   showNotConfigured();
-  throw new Error("Supabase is not configured in /members/config.js");
+  throw new Error("Members API client is missing");
 }
 
 let currentUser = null;

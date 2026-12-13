@@ -1,8 +1,7 @@
 // <site-nav>: the main navigation shared by every page.
 // Shows "My account" (with a hover menu) instead of "Login" when this
-// browser has a member session. It reads the Supabase session key directly
-// so public pages don't have to load the Supabase library.
-import { SUPABASE_URL } from "/members/config.js";
+// browser has a member session. It reads a flag members/db.js keeps in
+// localStorage, so public pages don't have to load the members client.
 
 const LINKS = [
   ["/", "Home"],
@@ -10,9 +9,8 @@ const LINKS = [
   ["/membership/", "Membership"],
 ];
 
-const sessionKey = SUPABASE_URL
-  ? `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`
-  : null;
+// Set by members/db.js while this browser is logged in.
+const SIGNED_IN_KEY = "evpc-signed-in";
 
 // Set by the members pages (members/shared.js) for studio admins.
 const ADMIN_KEY = "evpc-studio-admin";
@@ -27,7 +25,7 @@ const isAdmin = () => {
 
 const isLoggedIn = () => {
   try {
-    return Boolean(sessionKey && localStorage.getItem(sessionKey));
+    return localStorage.getItem(SIGNED_IN_KEY) === "1";
   } catch {
     return false;
   }
@@ -107,10 +105,10 @@ class SiteNav extends HTMLElement {
     signOut.type = "button";
     signOut.textContent = "Sign out";
     signOut.addEventListener("click", async () => {
-      // Loaded on demand so public pages don't pull in the Supabase library.
-      const { supabase } = await import("/members/shared.js?v=3");
-      // "local" ends only this browser's login, not the member's other devices.
-      await supabase?.auth.signOut({ scope: "local" });
+      // Loaded on demand so public pages don't pull in the members client.
+      const { supabase } = await import("/members/db.js?v=1");
+      // Ends only this browser's login, not the member's other devices.
+      await supabase.auth.signOut();
       try {
         localStorage.removeItem(ADMIN_KEY);
       } catch {}

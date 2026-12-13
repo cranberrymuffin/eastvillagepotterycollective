@@ -1,15 +1,11 @@
 // Shared by the members page and the My account page.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { supabase } from "./db.js?v=1";
 
-// Arrived from an invite email (an account the studio created). Read before
-// the Supabase client clears the link details from the URL.
+export { supabase };
+
+// Invite emails are no longer sent (the studio registers members instead);
+// kept so old links still land on the password form.
 export const arrivedFromInvite = /[#&?]type=invite\b/.test(window.location.href);
-
-export const supabase =
-  SUPABASE_URL && SUPABASE_ANON_KEY
-    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
 
 export const emailRedirectTo = `${window.location.origin}/members/`;
 
@@ -17,7 +13,7 @@ export const emailRedirectTo = `${window.location.origin}/members/`;
 export const announceAuthChange = () =>
   window.dispatchEvent(new Event("member-auth-change"));
 
-// Shown in place of the page when /members/config.js is empty.
+// Shown in place of the page when the members API isn't available.
 export const showNotConfigured = () => {
   const status = document.querySelector("#page-status");
   status.textContent = "Member login isn't set up yet. Please check back soon.";
@@ -61,9 +57,9 @@ export const loadProfile = async (userId) => {
   return data;
 };
 
-// The auth server no longer recognises this browser's login (e.g. it was
-// signed out elsewhere or the account was changed in the dashboard). The
-// stored token still looks valid locally, so detect it from the error.
+// The server no longer recognises this browser's login (e.g. it expired,
+// the password was changed elsewhere, or the account was removed in the D1
+// console). Detected from the error code.
 const DEAD_SESSION_CODES = [
   "session_not_found",
   "refresh_token_not_found",
@@ -96,7 +92,7 @@ export const setStatus = (form, message, isError = false) => {
   status.classList.toggle("is-error", isError);
 };
 
-// Runs a Supabase call with the form's buttons disabled.
+// Runs a members API call with the form's buttons disabled.
 export const withForm = async (form, pendingMessage, action) => {
   const buttons = form.querySelectorAll("button");
   buttons.forEach((button) => (button.disabled = true));
@@ -108,8 +104,7 @@ export const withForm = async (form, pendingMessage, action) => {
   }
 };
 
-// Supabase's email sender is rate limited (one email per address per minute,
-// and a few per hour overall on the built-in mailer).
+// Rate limited requests (429) and weak passwords get their own messages.
 export const authErrorMessage = (error) => {
   if (error.status === 429 || error.code?.startsWith("over_")) {
     return "Too many emails were requested. Please wait a minute and try again, and check your inbox for one we already sent.";
@@ -125,7 +120,7 @@ export const authErrorMessage = (error) => {
 export const requireMember = (onMember) => {
   let started = false;
   supabase.auth.onAuthStateChange((_event, session) => {
-    // Defer so Supabase calls made in response don't deadlock the auth lock.
+    // Deferred so handlers run after the login state has settled.
     setTimeout(async () => {
       announceAuthChange();
       if (!session) {
