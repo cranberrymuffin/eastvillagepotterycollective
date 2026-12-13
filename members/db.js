@@ -1,7 +1,8 @@
 // The members portal's data client. Talks to the site's own Worker (/api),
-// which keeps the data in Cloudflare D1 and photos in R2. It offers the same
-// calls the pages used with supabase-js, so they work unchanged:
-// supabase.from(table)…, supabase.rpc(), supabase.auth.*, supabase.storage.*
+// which keeps the data in Cloudflare D1. It offers the same calls the pages
+// used with supabase-js, so they work unchanged:
+// supabase.from(table)…, supabase.auth.*, plus supabase.api() for other
+// Worker endpoints.
 // Every call resolves to { data, error }.
 
 const request = async (method, path, body, headers = {}) => {
@@ -227,47 +228,9 @@ const auth = {
   },
 };
 
-// Photos ----------------------------------------------------------------------------
-
-const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
-
-const bucket = (name) => ({
-  async upload(path, file, { contentType } = {}) {
-    try {
-      const response = await fetch(`/api/storage/${name}/${encodePath(path)}`, {
-        method: "PUT",
-        credentials: "same-origin",
-        headers: { "Content-Type": contentType || file.type },
-        body: file,
-      });
-      const payload = await response.json().catch(() => ({}));
-      return response.ok
-        ? { data: { path }, error: null }
-        : { data: null, error: payload.error ?? { code: "upload_failed", status: response.status } };
-    } catch (cause) {
-      return { data: null, error: { code: "network_error", message: String(cause), status: 0 } };
-    }
-  },
-
-  async remove(paths) {
-    return request("POST", `storage/${name}/remove`, { paths });
-  },
-
-  // Photos are served to their owner (and the studio) by the Worker, using
-  // the login cookie, so these links don't need signing.
-  async createSignedUrls(paths) {
-    return {
-      data: paths.map((path) => ({ path, signedUrl: `/api/storage/${name}/${encodePath(path)}`, error: null })),
-      error: null,
-    };
-  },
-});
-
 export const supabase = {
   from: (table) => new Query(table),
-  rpc: (name, args = {}) => request("POST", `rpc/${name}`, args),
   // Other Worker endpoints, e.g. api("billing/send", { month }).
   api: (path, body = {}) => request("POST", path, body),
   auth,
-  storage: { from: bucket },
 };

@@ -21,9 +21,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [
-    { "binding": "PHOTOS", "bucket_name": "evpc-piece-photos" }
-  ],
   "vars": {
     // Emails that can sign up without a registration and get studio admin.
     "ADMIN_EMAILS": "evpotterycollective@gmail.com",

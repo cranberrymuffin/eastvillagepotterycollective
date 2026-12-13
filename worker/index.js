@@ -1,14 +1,11 @@
 // East Village Pottery Collective: serves the static site and the members
-// portal API (/api/*) from one Worker. D1 holds the data, R2 the piece photos.
+// portal API (/api/*) from one Worker. D1 holds the data.
 import { handleAuth, currentUser, AuthError } from "./auth.js";
 import { runQuery } from "./db.js";
 import { PolicyError } from "./policies.js";
 import { sendMonthlyBills, monthToBillNow } from "./billing.js";
 import { sendEmail } from "./email.js";
 
-const PHOTO_BUCKET = "piece-photos";
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
-const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -37,42 +34,6 @@ const requireMember = (me) => {
   if (!me) throw new AuthError("session_not_found", "Not signed in", 401);
   return me;
 };
-
-// Photos live at piece-photos/<member id>/<piece id>/<n>.<ext>.
-async function handleStorage(env, request, me, path) {
-  me = requireMember(me);
-  if (path === "remove" && request.method === "POST") {
-    const { paths = [] } = await request.json();
-    const own = paths.filter((p) => typeof p === "string" && p.startsWith(`${me.id}/`));
-    if (own.length) await env.PHOTOS.delete(own);
-    return json({ data: own.map((name) => ({ name })) });
-  }
-  if (!/^[0-9a-f-]{36}\/[\w.-]+(\/[\w.-]+)*$/.test(path) || path.includes("..")) {
-    throw new PolicyError("Bad photo path", "invalid_path", 400);
-  }
-  const owner = path.split("/")[0];
-  if (request.method === "PUT") {
-    if (owner !== me.id) throw new PolicyError("You can only upload your own photos");
-    const type = request.headers.get("Content-Type") ?? "";
-    if (!PHOTO_TYPES.includes(type)) throw new PolicyError("Photos must be JPEG, PNG, WebP or HEIC", "invalid_mime_type", 415);
-    const size = Number(request.headers.get("Content-Length") ?? 0);
-    if (!size || size > PHOTO_MAX_BYTES) throw new PolicyError("Photos must be 10 MB or smaller", "payload_too_large", 413);
-    await env.PHOTOS.put(path, request.body, { httpMetadata: { contentType: type } });
-    return json({ data: { path } });
-  }
-  if (request.method === "GET") {
-    if (owner !== me.id && !me.isAdmin) throw new PolicyError("Not your photo", "not_found", 404);
-    const object = await env.PHOTOS.get(path);
-    if (!object) return new Response("Not found", { status: 404 });
-    return new Response(object.body, {
-      headers: {
-        "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
-        "Cache-Control": "private, max-age=3600",
-      },
-    });
-  }
-  throw new PolicyError("Not found", "not_found", 404);
-}
 
 // "You've been added": sent when the studio registers a member's email.
 const sendInvite = (env, origin, registration) =>
@@ -115,9 +76,6 @@ async function handleApi(env, request, url, ctx) {
     if (!requireMember(me).isAdmin) throw new PolicyError("Only the studio can send bills");
     const { month } = await request.json();
     return json({ data: await sendMonthlyBills(env, month) });
-  }
-  if (path.startsWith(`storage/${PHOTO_BUCKET}/`)) {
-    return handleStorage(env, request, me, decodeURIComponent(path.slice(`storage/${PHOTO_BUCKET}/`.length)));
   }
   return errorBody("not_found", "Not found", 404);
 }

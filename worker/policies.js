@@ -54,19 +54,14 @@ export const TABLES = {
   pieces: {
     columns: [
       "id", "piece_number", "user_id", "title", "description", "length_in", "width_in",
-      "height_in", "photo_paths", "firing_type", "submitted_at", "edited_at",
+      "height_in", "firing_type", "submitted_at", "edited_at",
     ],
-    json: ["photo_paths"],
     read: ownOrAdmin("user_id"),
     insert: {
-      columns: ["id", ...PIECE_DETAILS, "photo_paths"],
+      columns: PIECE_DETAILS,
       prepare: (values, me) => {
         if (me.isAdmin) throw new PolicyError("The studio account can't log pieces");
-        const paths = values.photo_paths ?? [];
-        if (!Array.isArray(paths) || paths.some((p) => typeof p !== "string" || !p.startsWith(`${me.id}/`))) {
-          throw new PolicyError("Photos must be your own uploads");
-        }
-        return { ...values, user_id: me.id, photo_paths: JSON.stringify(paths) };
+        return { ...values, user_id: me.id };
       },
     },
     update: {

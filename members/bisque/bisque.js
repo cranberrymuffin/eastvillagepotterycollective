@@ -19,10 +19,6 @@ import {
 } from "../studio.js?v=7";
 import "../components/piece-fields.js?v=3";
 
-const BUCKET = "piece-photos";
-const MAX_PHOTOS = 4;
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-
 const pieceForm = document.querySelector("#piece-form");
 const pieceFields = pieceForm.querySelector("piece-fields");
 const pieceList = document.querySelector("#piece-list");
@@ -50,43 +46,12 @@ requireMember(async (user) => {
 
 pieceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const data = new FormData(pieceForm);
-  // The photo field is removed from the form for now, so this is empty.
-  // Re-adding <input type="file" name="photos"> turns uploads back on.
-  const photos = data.getAll("photos").filter((photo) => photo.size > 0);
-
-  if (photos.length > MAX_PHOTOS) {
-    setStatus(pieceForm, `Please attach at most ${MAX_PHOTOS} photos.`, true);
-    return;
-  }
-  if (photos.some((photo) => photo.size > MAX_PHOTO_BYTES)) {
-    setStatus(pieceForm, "Each photo must be under 10 MB.", true);
-    return;
-  }
-
   const button = pieceForm.querySelector("button");
   button.disabled = true;
   setStatus(pieceForm, "Saving…");
 
-  const pieceId = crypto.randomUUID();
-  const photoPaths = [];
-
   try {
-    for (const [index, photo] of photos.entries()) {
-      const extension = photo.name.split(".").pop().toLowerCase();
-      const path = `${currentUser.id}/${pieceId}/${index}.${extension}`;
-      const { error } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, photo, { contentType: photo.type });
-      if (error) throw error;
-      photoPaths.push(path);
-    }
-
-    const { error } = await supabase.from("pieces").insert({
-      id: pieceId,
-      ...pieceFields.value,
-      photo_paths: photoPaths,
-    });
+    const { error } = await supabase.from("pieces").insert(pieceFields.value);
     if (error) throw error;
 
     pieceForm.reset();
@@ -103,9 +68,6 @@ pieceForm.addEventListener("submit", async (event) => {
     loadPieces();
   } catch (error) {
     console.error(error);
-    if (photoPaths.length) {
-      await supabase.storage.from(BUCKET).remove(photoPaths);
-    }
     setStatus(pieceForm, "Something went wrong saving your piece. Please try again.", true);
   } finally {
     button.disabled = false;
@@ -114,20 +76,8 @@ pieceForm.addEventListener("submit", async (event) => {
 
 // Listing pieces -----------------------------------------------------------
 
-const renderPiece = (piece, photoUrls) => {
+const renderPiece = (piece) => {
   const item = el("li", "piece");
-
-  if (photoUrls.length) {
-    const gallery = el("div", "piece-photos");
-    photoUrls.forEach((url) => {
-      const img = el("img");
-      img.src = url;
-      img.alt = piece.title;
-      img.loading = "lazy";
-      gallery.append(img);
-    });
-    item.append(gallery);
-  }
 
   const body = el("div", "piece-body");
   const heading = el("div", "piece-heading");
@@ -278,15 +228,6 @@ async function loadPieces() {
     return;
   }
 
-  const allPaths = pieces.flatMap((piece) => piece.photo_paths);
-  const signedUrls = new Map();
-  if (allPaths.length) {
-    const { data } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrls(allPaths, 60 * 60);
-    data?.forEach(({ path, signedUrl }) => signedUrl && signedUrls.set(path, signedUrl));
-  }
-
   document.querySelector("#pieces-heading").textContent = isCurrent
     ? `This month (${monthLabel(month)})`
     : monthLabel(month);
@@ -306,14 +247,7 @@ async function loadPieces() {
     ? "You haven't logged any firings this month."
     : `You didn't log any firings in ${monthLabel(month)}.`;
   piecesEmpty.hidden = pieces.length > 0;
-  pieceList.replaceChildren(
-    ...pieces.map((piece) =>
-      renderPiece(
-        piece,
-        piece.photo_paths.map((path) => signedUrls.get(path)).filter(Boolean),
-      ),
-    ),
-  );
+  pieceList.replaceChildren(...pieces.map(renderPiece));
 }
 
 async function deletePiece(piece) {
@@ -324,9 +258,6 @@ async function deletePiece(piece) {
     console.error(error);
     window.alert("Couldn't remove that piece. Please try again.");
     return;
-  }
-  if (piece.photo_paths.length) {
-    await supabase.storage.from(BUCKET).remove(piece.photo_paths);
   }
   loadPieces();
 }
