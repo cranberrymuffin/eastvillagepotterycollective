@@ -20,26 +20,6 @@
         <p class="agreement-section form-status" id="page-status" hidden></p>
 
         <div id="admin-view" hidden>
-          <section class="agreement-section" aria-labelledby="lookup-heading">
-            <h2 id="lookup-heading">Look up a piece number</h2>
-            <form class="member-form" id="lookup-form">
-              <label class="field">
-                <span>Piece number</span>
-                <input
-                  type="text"
-                  name="number"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  placeholder="e.g. #0003"
-                  required
-                />
-              </label>
-              <button class="button" type="submit">Look up</button>
-              <p class="form-status" role="status" aria-live="polite"></p>
-            </form>
-            <ul class="kiln-list" id="lookup-result" hidden></ul>
-          </section>
-
           <section class="agreement-section" aria-labelledby="add-heading">
             <h2 id="add-heading">Add a member</h2>
             <form class="member-form" id="add-member-form">
@@ -80,6 +60,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
-    <script type="module" src="/members/admin/admin.js?v=8"></script>
+    <script type="module" src="/members/admin/admin.js?v=9"></script>
   </body>
 </html>

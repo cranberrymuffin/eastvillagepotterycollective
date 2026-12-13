@@ -17,8 +17,7 @@ const addForm = document.querySelector("#add-member-form");
 const registrationList = document.querySelector("#registration-list");
 const registrationsEmpty = document.querySelector("#registrations-empty");
 const memberList = document.querySelector("#member-list");
-const lookupForm = document.querySelector("#lookup-form");
-const lookupResult = document.querySelector("#lookup-result");
+
 const membersEmpty = document.querySelector("#members-empty");
 
 if (!supabase) {
@@ -40,52 +39,6 @@ const shortDateTime = (iso) =>
 
 const PIECE_COLUMNS =
   "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, submitted_at, edited_at";
-
-// Looking up a piece number -------------------------------------------------------
-// Members write their piece number on paper when they pay; this finds the
-// entry it belongs to. Numbers are never reused, so a number with no entry
-// was removed by its member.
-
-lookupForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  lookupResult.hidden = true;
-  const number = Number.parseInt(lookupForm.number.value.replace(/[^0-9]/g, ""), 10);
-  if (!number) {
-    setStatus(lookupForm, "Enter a piece number, like #0003.", true);
-    return;
-  }
-  withForm(lookupForm, "Looking up…", async () => {
-    const { data: piece, error } = await supabase
-      .from("pieces")
-      .select(PIECE_COLUMNS)
-      .eq("piece_number", number)
-      .maybeSingle();
-    if (error) {
-      console.error(error);
-      setStatus(lookupForm, "Couldn't look that up. Please try again.", true);
-      return;
-    }
-    if (!piece) {
-      setStatus(
-        lookupForm,
-        `There's no entry ${formatPieceNumber(number)}. It was removed by its member, or hasn't been used yet.`,
-        true,
-      );
-      return;
-    }
-    const { data: member } = await supabase
-      .from("profiles")
-      .select("full_name, email")
-      .eq("id", piece.user_id)
-      .maybeSingle();
-    setStatus(
-      lookupForm,
-      member ? `Logged by ${member.full_name || member.email} (${member.email}).` : "",
-    );
-    lookupResult.replaceChildren(renderPiece(piece));
-    lookupResult.hidden = false;
-  });
-});
 
 // Registering a member ---------------------------------------------------------
 // Registering an email lets that person create their own account on the
