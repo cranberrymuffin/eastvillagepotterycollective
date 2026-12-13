@@ -7,8 +7,17 @@ import {
   withForm,
   el,
 } from "../shared.js?v=4";
-import { formatVolume, formatPieceNumber, FIRING_TYPES } from "../studio.js?v=6";
-import "../components/piece-fields.js?v=2";
+import {
+  formatVolume,
+  formatPieceNumber,
+  formatMoney,
+  firingCost,
+  FIRING_TYPES,
+  monthKey,
+  monthLabel,
+  monthRange,
+} from "../studio.js?v=7";
+import "../components/piece-fields.js?v=3";
 
 const BUCKET = "piece-photos";
 const MAX_PHOTOS = 4;
@@ -225,12 +234,18 @@ const renderEditForm = (piece) => {
   return form;
 };
 
+// Only this month's firings show (New York months); earlier ones are kept
+// for the studio but not listed here.
 async function loadPieces() {
+  const month = monthKey();
+  const { start, end } = monthRange(month);
   // Filter to this member: admins can read everyone's pieces.
   const { data: pieces, error } = await supabase
     .from("pieces")
     .select("*")
     .eq("user_id", currentUser.id)
+    .gte("submitted_at", start)
+    .lt("submitted_at", end)
     .order("submitted_at", { ascending: false });
 
   if (error) {
@@ -249,7 +264,20 @@ async function loadPieces() {
     data?.forEach(({ path, signedUrl }) => signedUrl && signedUrls.set(path, signedUrl));
   }
 
-  piecesEmpty.textContent = "You haven't logged any pieces yet.";
+  document.querySelector("#pieces-heading").textContent = `This month (${monthLabel(month)})`;
+  const total =
+    pieces.reduce(
+      (sum, piece) =>
+        sum +
+        Math.round(
+          firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.firing_type) * 100,
+        ),
+      0,
+    ) / 100;
+  const monthTotal = document.querySelector("#month-total");
+  monthTotal.hidden = !pieces.length;
+  monthTotal.textContent = `${pieces.length} firing${pieces.length === 1 ? "" : "s"} · ${formatMoney(total)} so far this month`;
+  piecesEmpty.textContent = "You haven't logged any firings this month.";
   piecesEmpty.hidden = pieces.length > 0;
   pieceList.replaceChildren(
     ...pieces.map((piece) =>

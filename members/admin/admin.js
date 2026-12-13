@@ -10,7 +10,16 @@ import {
   withForm,
   el,
 } from "../shared.js?v=4";
-import { formatVolume, formatPieceNumber, formatMoney, firingCost, FIRING_TYPES } from "../studio.js?v=6";
+import {
+  formatVolume,
+  formatPieceNumber,
+  formatMoney,
+  firingCost,
+  FIRING_TYPES,
+  monthKey,
+  monthLabel,
+  monthRange,
+} from "../studio.js?v=7";
 
 const adminView = document.querySelector("#admin-view");
 const addForm = document.querySelector("#add-member-form");
@@ -19,6 +28,8 @@ const registrationsEmpty = document.querySelector("#registrations-empty");
 const memberList = document.querySelector("#member-list");
 
 const membersEmpty = document.querySelector("#members-empty");
+const monthInput = document.querySelector("#month-form").month;
+const monthTotal = document.querySelector("#month-total");
 
 if (!supabase) {
   showNotConfigured();
@@ -128,17 +139,20 @@ async function loadRegistrations() {
 }
 
 // Firing logs --------------------------------------------------------------------
-// One folded entry per member: how many firings they've logged and what they
-// add up to, then every entry, newest first.
+// For the chosen month (this month by default): one folded entry per member
+// with how many firings they logged and what they add up to, then every
+// entry, newest first. Earlier months stay in the database; pick one to see it.
 
 const pieceCost = (piece) =>
   firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.firing_type);
 
-const countSummary = (pieces) => {
-  if (!pieces.length) return "No firings logged yet";
-  const total = pieces.reduce((sum, piece) => sum + Math.round(pieceCost(piece) * 100), 0) / 100;
-  return `${pieces.length} firing${pieces.length === 1 ? "" : "s"} · ${formatMoney(total)}`;
-};
+const totalCost = (pieces) =>
+  pieces.reduce((sum, piece) => sum + Math.round(pieceCost(piece) * 100), 0) / 100;
+
+const firingCount = (count) => `${count} firing${count === 1 ? "" : "s"}`;
+
+const countSummary = (pieces) =>
+  pieces.length ? `${firingCount(pieces.length)} · ${formatMoney(totalCost(pieces))}` : "No firings";
 
 const renderPiece = (piece) => {
   const item = el("li", "kiln-piece");
@@ -183,6 +197,8 @@ const renderMember = (member, pieces) => {
 };
 
 async function loadMembers() {
+  const month = monthInput.value || monthKey();
+  const { start, end } = monthRange(month);
   const [{ data: members, error }, { data: pieces, error: piecesError }] = await Promise.all([
     supabase
       .from("profiles")
@@ -192,6 +208,8 @@ async function loadMembers() {
     supabase
       .from("pieces")
       .select(PIECE_COLUMNS)
+      .gte("submitted_at", start)
+      .lt("submitted_at", end)
       .order("submitted_at", { ascending: false }),
   ]);
   if (error || piecesError) {
@@ -200,6 +218,10 @@ async function loadMembers() {
     membersEmpty.hidden = false;
     return;
   }
+
+  monthTotal.textContent = pieces.length
+    ? `${monthLabel(month)}: ${firingCount(pieces.length)} · ${formatMoney(totalCost(pieces))} in all`
+    : `${monthLabel(month)}: no firings logged.`;
 
   membersEmpty.hidden = members.length > 0;
   memberList.replaceChildren(
@@ -215,6 +237,12 @@ async function loadMembers() {
     }),
   );
 }
+
+monthInput.value = monthKey();
+monthInput.max = monthKey();
+monthInput.addEventListener("change", () => {
+  if (monthInput.value) loadMembers();
+});
 
 requireMember(async (user) => {
   const profile = await loadProfile(user.id);

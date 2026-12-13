@@ -30,3 +30,43 @@ export const formatVolume = (length, width, height, type = "bisque") =>
   `${formatCubicInches(length, width, height)} · ${formatMoney(firingCost(length, width, height, type))}`;
 
 export const formatPieceNumber = (number) => `#${String(number).padStart(4, "0")}`;
+
+// Months follow the studio's time zone, so a firing logged late on the 31st
+// counts in that month.
+export const STUDIO_TIME_ZONE = "America/New_York";
+
+// "2026-12" for the month a moment falls in, in New York.
+export const monthKey = (date = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TIME_ZONE, year: "numeric", month: "2-digit" })
+    .format(date)
+    .slice(0, 7);
+
+// "December 2026".
+export const monthLabel = (key) => {
+  const [year, month] = key.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+};
+
+// New York's UTC offset in minutes at a moment (e.g. -300 in winter).
+const offsetMinutes = (date) => {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: STUDIO_TIME_ZONE, timeZoneName: "shortOffset" })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName").value; // "GMT-5"
+  const [, sign, hours, minutes = "0"] = name.match(/GMT([+-])(\d+)(?::(\d+))?/) ?? [, "+", "0"];
+  return (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+};
+
+// Midnight New York time on the 1st of a month, as a UTC ISO string.
+const monthStart = (year, month) => {
+  const utcMidnight = Date.UTC(year, month - 1, 1);
+  return new Date(utcMidnight - offsetMinutes(new Date(utcMidnight)) * 60000).toISOString();
+};
+
+// The [start, end) of a month in New York, for filtering submitted_at.
+export const monthRange = (key) => {
+  const [year, month] = key.split("-").map(Number);
+  return {
+    start: monthStart(year, month),
+    end: month === 12 ? monthStart(year + 1, 1) : monthStart(year, month + 1),
+  };
+};

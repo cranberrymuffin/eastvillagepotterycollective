@@ -1,7 +1,7 @@
 // <piece-fields>: title, description, firing type, size and the live firing
 // cost for a logged piece. Used by the "Submit a piece" form and the edit form on each
 // piece card. Renders into light DOM so the inputs belong to the parent form.
-import { formatVolume, FIRING_TYPES } from "../studio.js?v=6";
+import { formatVolume, FIRING_TYPES } from "../studio.js?v=7";
 
 const DIMENSIONS = [
   ["length_in", "Length"],

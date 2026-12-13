@@ -48,11 +48,17 @@
           <section class="agreement-section" aria-labelledby="members-heading">
             <h2 id="members-heading">Firing logs</h2>
             <p>
-              Open a member to see every firing they've logged and what each
-              one costs. Bisque firing is $0.06 per cubic inch (including the
-              first glaze firing); each additional glaze firing is $0.03 per
-              cubic inch.
+              Each member's firings and total for the month. Bisque firing is
+              $0.06 per cubic inch (including the first glaze firing); each
+              additional glaze firing is $0.03 per cubic inch.
             </p>
+            <form class="member-form" id="month-form">
+              <label class="field">
+                <span>Month</span>
+                <input type="month" name="month" required />
+              </label>
+            </form>
+            <p class="field-note" id="month-total"></p>
             <p class="field-note" id="members-empty" hidden>No members yet.</p>
             <ul class="admin-member-list" id="member-list"></ul>
           </section>
@@ -60,6 +66,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
-    <script type="module" src="/members/admin/admin.js?v=9"></script>
+    <script type="module" src="/members/admin/admin.js?v=11"></script>
   </body>
 </html>
