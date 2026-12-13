@@ -1,6 +1,6 @@
-// Members page (studio admins only): register members, and view and edit each
-// member's tier history (membership_periods). The database only lets admins
-// make these changes; this page just hides itself from everyone else.
+// Members page (studio admins only): register members so they can sign up,
+// and see each member's firing log. The Worker only lets admins do this;
+// this page just hides itself from everyone else.
 import {
   supabase,
   showNotConfigured,
@@ -10,13 +10,15 @@ import {
   withForm,
   el,
 } from "../shared.js?v=4";
-import { TIERS, STUDIO_TIME_ZONE, formatPlainDate } from "../studio.js?v=3";
-import "../components/tier-picker.js?v=2";
+import { formatVolume, formatPieceNumber, formatMoney, firingCost, FIRING_TYPES } from "../studio.js?v=6";
 
 const adminView = document.querySelector("#admin-view");
 const addForm = document.querySelector("#add-member-form");
-const tierPicker = addForm.querySelector("tier-picker");
+const registrationList = document.querySelector("#registration-list");
+const registrationsEmpty = document.querySelector("#registrations-empty");
 const memberList = document.querySelector("#member-list");
+const lookupForm = document.querySelector("#lookup-form");
+const lookupResult = document.querySelector("#lookup-result");
 const membersEmpty = document.querySelector("#members-empty");
 
 if (!supabase) {
@@ -24,23 +26,70 @@ if (!supabase) {
   throw new Error("Members API client is missing");
 }
 
-// Messages for the database's checks on tier history.
-const periodErrorMessage = (error) => {
-  if (error.friendly) return error.friendly;
-  if (error.code === "23P01") return "That overlaps another period for this member.";
-  if (error.code === "23505") {
-    return "Only one period can have no end date. Give the current period an end date first.";
+const shortDate = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+const shortDateTime = (iso) =>
+  new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+const PIECE_COLUMNS =
+  "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, submitted_at, edited_at";
+
+// Looking up a piece number -------------------------------------------------------
+// Members write their piece number on paper when they pay; this finds the
+// entry it belongs to. Numbers are never reused, so a number with no entry
+// was removed by its member.
+
+lookupForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  lookupResult.hidden = true;
+  const number = Number.parseInt(lookupForm.number.value.replace(/[^0-9]/g, ""), 10);
+  if (!number) {
+    setStatus(lookupForm, "Enter a piece number, like #0003.", true);
+    return;
   }
-  if (error.code === "23514") return "The end date can't be before the start date.";
-  return "Couldn't save. Please try again.";
-};
+  withForm(lookupForm, "Looking up…", async () => {
+    const { data: piece, error } = await supabase
+      .from("pieces")
+      .select(PIECE_COLUMNS)
+      .eq("piece_number", number)
+      .maybeSingle();
+    if (error) {
+      console.error(error);
+      setStatus(lookupForm, "Couldn't look that up. Please try again.", true);
+      return;
+    }
+    if (!piece) {
+      setStatus(
+        lookupForm,
+        `There's no entry ${formatPieceNumber(number)}. It was removed by its member, or hasn't been used yet.`,
+        true,
+      );
+      return;
+    }
+    const { data: member } = await supabase
+      .from("profiles")
+      .select("full_name, email")
+      .eq("id", piece.user_id)
+      .maybeSingle();
+    setStatus(
+      lookupForm,
+      member ? `Logged by ${member.full_name || member.email} (${member.email}).` : "",
+    );
+    lookupResult.replaceChildren(renderPiece(piece));
+    lookupResult.hidden = false;
+  });
+});
 
 // Registering a member ---------------------------------------------------------
 // Registering an email lets that person create their own account on the
-// login page. The database refuses signups from unregistered emails.
-
-const registrationList = document.querySelector("#registration-list");
-const registrationsEmpty = document.querySelector("#registrations-empty");
+// login page. The Worker refuses signups from unregistered emails.
 
 addForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -59,8 +108,6 @@ addForm.addEventListener("submit", (event) => {
 
     const { error } = await supabase.from("member_registrations").insert({
       email,
-      tier: tierPicker.value,
-      starts_on: addForm.starts_on.value,
       full_name: addForm.full_name.value.trim() || null,
     });
     if (error) {
@@ -75,7 +122,6 @@ addForm.addEventListener("submit", (event) => {
       return;
     }
     addForm.reset();
-    addForm.starts_on.value = today();
     setStatus(
       addForm,
       `Registered ${email}. They can now create their account at eastvillagepottery.com/members/.`,
@@ -87,7 +133,7 @@ addForm.addEventListener("submit", (event) => {
 async function loadRegistrations() {
   const { data, error } = await supabase
     .from("member_registrations")
-    .select("email, full_name, tier, starts_on, registered_at")
+    .select("email, full_name, registered_at")
     .order("registered_at", { ascending: false });
   if (error) {
     console.error(error);
@@ -100,14 +146,14 @@ async function loadRegistrations() {
   registrationList.replaceChildren(
     ...data.map((registration) => {
       const item = el("li", "registration");
-      const who = el("span", null, registration.full_name
-        ? `${registration.full_name} · ${registration.email}`
-        : registration.email);
-      const tier = el(
+      const who = el(
         "span",
-        "field-note",
-        `${TIERS[registration.tier]?.name ?? ""} · starts ${formatPlainDate(registration.starts_on, "short")}`,
+        null,
+        registration.full_name
+          ? `${registration.full_name} · ${registration.email}`
+          : registration.email,
       );
+      const when = el("span", "field-note", `registered ${shortDate(registration.registered_at)}`);
       const remove = el("button", "link-button", "Remove");
       remove.type = "button";
       remove.addEventListener("click", async () => {
@@ -122,333 +168,96 @@ async function loadRegistrations() {
         }
         loadRegistrations();
       });
-      item.append(who, tier, remove);
+      item.append(who, when, remove);
       return item;
     }),
   );
 }
 
-// Membership -------------------------------------------------------------------
-// Each member shows their current tier with Change tier / End membership
-// (or Activate when they have none), then their history, where any period
-// can be corrected. Only one form is open on the page at a time.
+// Firing logs --------------------------------------------------------------------
+// One folded entry per member: how many firings they've logged and what they
+// add up to, then every entry, newest first.
 
-// Today in the studio's time zone, as "2026-09-27".
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: STUDIO_TIME_ZONE }).format(new Date());
+const pieceCost = (piece) =>
+  firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.firing_type);
 
-let closeOpenForm = null;
-
-// Shows `form` in `slot` (replacing what's there), closing any other form.
-const openForm = (slot, form, onClose = () => {}) => {
-  closeOpenForm?.();
-  const previous = [...slot.childNodes];
-  slot.replaceChildren(form);
-  closeOpenForm = () => {
-    slot.replaceChildren(...previous);
-    onClose();
-    closeOpenForm = null;
-  };
-  form.querySelector("select, input")?.focus();
+const countSummary = (pieces) => {
+  if (!pieces.length) return "No firings logged yet";
+  const total = pieces.reduce((sum, piece) => sum + Math.round(pieceCost(piece) * 100), 0) / 100;
+  return `${pieces.length} firing${pieces.length === 1 ? "" : "s"} · ${formatMoney(total)}`;
 };
 
-const closeForm = () => closeOpenForm?.();
+const renderPiece = (piece) => {
+  const item = el("li", "kiln-piece");
+  const title = el("div", "piece-title");
+  title.append(
+    el("span", "piece-number", formatPieceNumber(piece.piece_number)),
+    el("strong", null, piece.title),
+    el("span", "piece-status", FIRING_TYPES[piece.firing_type]?.label ?? piece.firing_type),
+  );
 
-const tierLabel = (tier) => (TIERS[tier] ? `${TIERS[tier].name} · $${TIERS[tier].price}/month` : tier);
-
-const tierSelect = (value, exclude = null) => {
-  const field = el("label", "field");
-  const select = el("select");
-  select.name = "tier";
-  select.required = true;
-  Object.keys(TIERS)
-    .filter((key) => key !== exclude)
-    .forEach((key) => {
-      const option = el("option", null, tierLabel(key));
-      option.value = key;
-      option.selected = key === value;
-      select.append(option);
-    });
-  field.append(el("span", null, "Tier"), select);
-  return field;
-};
-
-const dateField = (label, name, value, required = true) => {
-  const field = el("label", "field");
-  const input = el("input");
-  input.type = "date";
-  input.name = name;
-  input.value = value ?? "";
-  input.required = required;
-  field.append(el("span", null, label), input);
-  return field;
-};
-
-// A small form: fields, a note, the submit button, Cancel, and a status line.
-// `onSubmit(form)` returns an error (or nothing when it worked).
-const actionForm = ({ fields, note, submitLabel, extraButtons = [], onSubmit, onDone }) => {
-  const form = el("form", "period-form");
-  form.append(...fields);
-  if (note) form.append(el("p", "field-note", note));
-  const actions = el("div", "piece-actions");
-  const submit = el("button", "button", submitLabel);
-  submit.type = "submit";
-  const cancel = el("button", "button button-quiet", "Cancel");
-  cancel.type = "button";
-  cancel.addEventListener("click", closeForm);
-  actions.append(submit, ...extraButtons, cancel);
-  const status = el("p", "form-status");
-  status.setAttribute("role", "status");
-  form.append(actions, status);
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    withForm(form, "Saving…", async () => {
-      const error = await onSubmit(form);
-      if (error) {
-        console.error(error);
-        setStatus(form, periodErrorMessage(error), true);
-      } else {
-        closeOpenForm = null;
-        onDone();
-      }
-    });
-  });
-  return form;
-};
-
-// Our own membership functions explain themselves (22023 = bad date).
-const rpcError = ({ error }) => error;
-const withRpcMessage = (error) =>
-  error?.code === "22023" ? { ...error, friendly: error.message } : error;
-
-const periodDates = (period) =>
-  period.ends_on
-    ? `${formatPlainDate(period.starts_on, "short")} – ${formatPlainDate(period.ends_on, "short")}`
-    : `since ${formatPlainDate(period.starts_on, "short")}`;
-
-const renderMember = (member, periods) => {
-  const item = el("li");
-  const details = el("details", "admin-member");
-  const summary = el("summary");
-  const meta = el("span", "admin-member-meta");
-  summary.append(el("strong", null, member.full_name || member.email), meta);
-  const body = el("div", "admin-member-body");
-  details.append(summary, body);
-
-  const reload = async () => {
-    const { data, error } = await supabase
-      .from("membership_periods")
-      .select("id, tier, starts_on, ends_on")
-      .eq("user_id", member.id)
-      .order("starts_on");
-    if (error) console.error(error);
-    show(data ?? []);
-  };
-
-  function show(memberPeriods) {
-    const current = memberPeriods.find((period) => !period.ends_on);
-    meta.textContent = [
-      member.full_name ? member.email : null,
-      current ? TIERS[current.tier]?.name : "No active membership",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-
-    // Current tier and its actions.
-    const status = el("div", "membership-current");
-    const heading = el("p", "membership-status");
-    if (current) {
-      heading.append(el("strong", null, tierLabel(current.tier)), ` ${periodDates(current)}`);
-    } else {
-      heading.append(el("strong", null, "No active membership"));
-    }
-    const actionSlot = el("div", "membership-actions");
-    const actions = el("div", "piece-actions");
-    const button = (label, quiet, onClick) => {
-      const b = el("button", quiet ? "button button-quiet" : "button", label);
-      b.type = "button";
-      b.addEventListener("click", onClick);
-      return b;
-    };
-
-    // Correct a period's tier or dates, or delete it.
-    const editPeriod = (period, slot) => {
-      const remove = el("button", "button button-quiet", "Delete");
-      remove.type = "button";
-      const form = actionForm({
-        fields: [
-          tierSelect(period.tier),
-          dateField("Starts", "starts_on", period.starts_on),
-          dateField("Ends (blank = current)", "ends_on", period.ends_on, false),
-        ],
-        submitLabel: "Save",
-        extraButtons: [remove],
-        onSubmit: async (form) =>
-          (
-            await supabase
-              .from("membership_periods")
-              .update({
-                tier: form.tier.value,
-                starts_on: form.starts_on.value,
-                ends_on: form.ends_on.value || null,
-              })
-              .eq("id", period.id)
-          ).error,
-        onDone: reload,
-      });
-      remove.addEventListener("click", () => {
-        if (!window.confirm("Delete this period from their history?")) return;
-        withForm(form, "Deleting…", async () => {
-          const { error } = await supabase
-            .from("membership_periods")
-            .delete()
-            .eq("id", period.id);
-          if (error) {
-            console.error(error);
-            setStatus(form, "Couldn't delete. Please try again.", true);
-          } else {
-            closeOpenForm = null;
-            reload();
-          }
-        });
-      });
-      openForm(slot, form);
-    };
-
-    if (current) {
-      actions.append(
-        button("Change tier", false, () =>
-          openForm(
-            actionSlot,
-            actionForm({
-              fields: [
-                tierSelect(null, current.tier),
-                dateField("Starting", "starting", today()),
-              ],
-              note: `Their ${TIERS[current.tier]?.name ?? "current"} period ends the day before.`,
-              submitLabel: "Change tier",
-              onSubmit: async (form) =>
-                withRpcMessage(
-                  rpcError(
-                    await supabase.rpc("start_membership_tier", {
-                      member: member.id,
-                      new_tier: form.tier.value,
-                      starting: form.starting.value,
-                    }),
-                  ),
-                ),
-              onDone: reload,
-            }),
-          ),
-        ),
-        button("Edit", true, () => editPeriod(current, actionSlot)),
-        button("End membership", true, () =>
-          openForm(
-            actionSlot,
-            actionForm({
-              fields: [dateField("Last day", "last_day", today())],
-              note: "They're billed through the month of their last day.",
-              submitLabel: "End membership",
-              onSubmit: async (form) =>
-                withRpcMessage(
-                  rpcError(
-                    await supabase.rpc("end_membership", {
-                      member: member.id,
-                      last_day: form.last_day.value,
-                    }),
-                  ),
-                ),
-              onDone: reload,
-            }),
-          ),
-        ),
-      );
-    } else {
-      actions.append(
-        button("Activate", false, () =>
-          openForm(
-            actionSlot,
-            actionForm({
-              fields: [tierSelect("tier_1"), dateField("Starting", "starting", today())],
-              submitLabel: "Activate",
-              onSubmit: async (form) =>
-                withRpcMessage(
-                  rpcError(
-                    await supabase.rpc("start_membership_tier", {
-                      member: member.id,
-                      new_tier: form.tier.value,
-                      starting: form.starting.value,
-                    }),
-                  ),
-                ),
-              onDone: reload,
-            }),
-          ),
-        ),
-      );
-    }
-    actionSlot.append(actions);
-    status.append(heading, actionSlot);
-
-    // Past (ended) periods, newest first; the current one is shown above.
-    const history = el("ol", "period-list");
-    const past = memberPeriods.filter((period) => period.ends_on);
-    [...past].reverse().forEach((period) => {
-      const row = el("li", "period-row");
-      const text = el("span", null);
-      text.append(el("strong", null, TIERS[period.tier]?.name ?? period.tier), ` · ${periodDates(period)}`);
-      const edit = button("Edit", true, () => editPeriod(period, row));
-      edit.classList.add("period-edit");
-      row.append(text, edit);
-      history.append(row);
-    });
-
-    body.replaceChildren(
-      status,
-      el("h3", null, "History"),
-      past.length ? history : el("p", "field-note", "No past tiers."),
-    );
+  const length = Number(piece.length_in);
+  const width = Number(piece.width_in);
+  const height = Number(piece.height_in);
+  const meta = el(
+    "p",
+    "piece-meta",
+    `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.firing_type)} · logged ${shortDate(piece.submitted_at)}`,
+  );
+  item.append(title, meta);
+  if (piece.edited_at) {
+    item.append(el("p", "field-note", `Edited by the member ${shortDateTime(piece.edited_at)}`));
   }
-
-  show(periods);
-  item.append(details);
   return item;
 };
 
+const renderMember = (member, pieces) => {
+  const details = el("details", "admin-member");
+  const summary = el("summary");
+  summary.append(
+    el("strong", null, member.full_name || member.email),
+    el("span", "admin-member-meta", countSummary(pieces)),
+  );
+  const body = el("div", "admin-member-body");
+  body.append(el("p", "field-note", member.email));
+  if (pieces.length) {
+    const list = el("ul", "kiln-list");
+    list.append(...pieces.map(renderPiece));
+    body.append(list);
+  }
+  details.append(summary, body);
+  return details;
+};
+
 async function loadMembers() {
-  const [{ data: members, error }, { data: periods, error: periodsError }] = await Promise.all([
+  const [{ data: members, error }, { data: pieces, error: piecesError }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, email")
       .eq("is_admin", false)
       .order("full_name"),
     supabase
-      .from("membership_periods")
-      .select("id, user_id, tier, starts_on, ends_on")
-      .order("starts_on"),
+      .from("pieces")
+      .select(PIECE_COLUMNS)
+      .order("submitted_at", { ascending: false }),
   ]);
-  if (error || periodsError) {
-    console.error(error ?? periodsError);
+  if (error || piecesError) {
+    console.error(error ?? piecesError);
     membersEmpty.textContent = "Couldn't load members. Please refresh.";
     membersEmpty.hidden = false;
     return;
   }
 
-  // Keep open whichever members were open before reloading.
-  const open = new Set(
-    [...memberList.querySelectorAll("details[open]")].map((details) => details.dataset.id),
-  );
   membersEmpty.hidden = members.length > 0;
   memberList.replaceChildren(
     ...members.map((member) => {
-      const item = renderMember(
-        member,
-        periods.filter((period) => period.user_id === member.id),
+      const item = el("li");
+      item.append(
+        renderMember(
+          member,
+          pieces.filter((piece) => piece.user_id === member.id),
+        ),
       );
-      const details = item.querySelector("details");
-      details.dataset.id = member.id;
-      details.open = open.has(member.id);
       return item;
     }),
   );
@@ -463,7 +272,6 @@ requireMember(async (user) => {
     return;
   }
   adminView.hidden = false;
-  addForm.starts_on.value = today();
   loadRegistrations();
   loadMembers();
 });

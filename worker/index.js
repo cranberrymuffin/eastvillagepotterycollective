@@ -1,7 +1,7 @@
 // East Village Pottery Collective: serves the static site and the members
 // portal API (/api/*) from one Worker. D1 holds the data, R2 the piece photos.
 import { handleAuth, currentUser, AuthError } from "./auth.js";
-import { runQuery, RPCS } from "./db.js";
+import { runQuery } from "./db.js";
 import { PolicyError } from "./policies.js";
 
 const PHOTO_BUCKET = "piece-photos";
@@ -18,7 +18,6 @@ const errorBody = (code, message, status) => json({ error: { code, message, stat
 
 // D1 constraint failures, reported with the Postgres codes the pages check.
 const constraintCode = (message) => {
-  if (/membership_periods_no_overlap/.test(message)) return "23P01";
   if (/UNIQUE constraint/.test(message)) return "23505";
   if (/CHECK constraint/.test(message)) return "23514";
   if (/FOREIGN KEY constraint/.test(message)) return "23503";
@@ -86,11 +85,6 @@ async function handleApi(env, request, url) {
   }
   if (path === "db" && request.method === "POST") {
     return json({ data: await runQuery(env, requireMember(me), await request.json()) });
-  }
-  if (path.startsWith("rpc/") && request.method === "POST") {
-    const rpc = RPCS[path.slice("rpc/".length)];
-    if (!rpc) throw new PolicyError("Unknown function", "not_found", 404);
-    return json({ data: await rpc(env, requireMember(me), await request.json()) });
   }
   if (path.startsWith(`storage/${PHOTO_BUCKET}/`)) {
     return handleStorage(env, request, me, decodeURIComponent(path.slice(`storage/${PHOTO_BUCKET}/`.length)));

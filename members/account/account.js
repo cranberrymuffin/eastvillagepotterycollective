@@ -11,16 +11,9 @@ import {
   endStaleSession,
   verifySession,
 } from "../shared.js?v=4";
-import { TIERS, formatPlainDate } from "../studio.js?v=3";
-import "../components/tier-picker.js?v=2";
-import "../components/payment-fields.js";
 
 const accountView = document.querySelector("#account-view");
 const profileForm = document.querySelector("#profile-form");
-const tierForm = document.querySelector("#tier-form");
-const tierPicker = tierForm.querySelector("tier-picker");
-const paymentForm = document.querySelector("#payment-form");
-const paymentFields = paymentForm.querySelector("payment-fields");
 const emailForm = document.querySelector("#email-form");
 const passwordForm = document.querySelector("#password-form");
 
@@ -37,44 +30,6 @@ let profile = null;
 const showProfile = () => {
   profileForm.full_name.value = profile.full_name ?? "";
   profileForm.pronouns.value = profile.pronouns ?? "";
-  profileForm.bio.value = profile.bio ?? "";
-  tierPicker.value = profile.tier;
-  paymentFields.setSaved(profile.payment_method, profile.payment_handle);
-  showPaymentStatus();
-};
-
-// Tiers the member had before, newest first (ended membership_periods).
-// The current tier is shown in the tier picker above.
-const loadTierHistory = async () => {
-  const { data: periods, error } = await supabase
-    .from("membership_periods")
-    .select("tier, starts_on, ends_on")
-    .eq("user_id", user.id)
-    .not("ends_on", "is", null)
-    .order("starts_on", { ascending: false });
-  if (error) console.error(error);
-
-  const history = document.querySelector("#tier-history");
-  history.hidden = !periods?.length;
-  document.querySelector("#tier-history-list").replaceChildren(
-    ...(periods ?? []).map((period) => {
-      const item = document.createElement("li");
-      const name = document.createElement("strong");
-      name.textContent = TIERS[period.tier]?.name ?? period.tier;
-      const from = formatPlainDate(period.starts_on, "short");
-      item.append(name, ` · ${from} – ${formatPlainDate(period.ends_on, "short")}`);
-      return item;
-    }),
-  );
-};
-
-const showPaymentStatus = () => {
-  const status = document.querySelector("#payment-status");
-  status.hidden = !profile.payment_handle;
-  status.classList.toggle("is-verified", Boolean(profile.payment_verified));
-  status.textContent = profile.payment_verified
-    ? "✓ Verified by the studio"
-    : "Not verified yet. The studio will verify it when your first payment arrives.";
 };
 
 const start = async (sessionUser) => {
@@ -85,12 +40,8 @@ const start = async (sessionUser) => {
   accountView.hidden = false;
   showProfile();
 
-  // The studio account isn't a member: no pronouns, tier or payment.
-  const isAdmin = Boolean(profile.is_admin);
-  document.querySelector("#pronouns-field").hidden = isAdmin;
-  document.querySelector("#membership-section").hidden = isAdmin;
-  document.querySelector("#payment-section").hidden = isAdmin;
-  if (!isAdmin) loadTierHistory();
+  // The studio account isn't a member: no pronouns.
+  document.querySelector("#pronouns-field").hidden = Boolean(profile.is_admin);
 
   // Arrived from a "reset your password" email.
   if (window.location.hash === "#password") {
@@ -132,8 +83,6 @@ const saveProfile = async (form, changes, successMessage) => {
   profile = data;
   showProfile();
   setStatus(form, successMessage);
-  // Tier changes are recorded in the tier history.
-  if ("tier" in changes) loadTierHistory();
 };
 
 profileForm.addEventListener("submit", (event) => {
@@ -145,30 +94,8 @@ profileForm.addEventListener("submit", (event) => {
       {
         full_name: data.get("full_name").trim(),
         pronouns: data.get("pronouns").trim() || null,
-        bio: data.get("bio").trim() || null,
       },
       "Profile saved.",
-    ),
-  );
-});
-
-tierForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  withForm(tierForm, "Saving…", () =>
-    saveProfile(tierForm, { tier: tierPicker.value }, "Membership tier saved."),
-  );
-});
-
-paymentForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  withForm(paymentForm, "Saving…", () =>
-    saveProfile(
-      paymentForm,
-      {
-        payment_method: paymentFields.method,
-        payment_handle: paymentFields.handle,
-      },
-      "Payment details saved.",
     ),
   );
 });

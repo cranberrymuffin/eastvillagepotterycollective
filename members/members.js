@@ -11,8 +11,6 @@ import {
   arrivedFromInvite,
   forgetAdmin,
 } from "./shared.js?v=4";
-import "./components/member-feed.js?v=2";
-import "./components/event-calendar.js?v=3";
 
 const loginView = document.querySelector("#login-view");
 const signupView = document.querySelector("#signup-view");
@@ -58,19 +56,13 @@ const showSignedOut = () => {
   showAuthView(authView);
 };
 
+// Logged in: members go to their firing log, the studio to Members.
 const showSignedIn = async (user) => {
   if (currentUser?.id === user.id) return;
   currentUser = user;
   if (!(await verifySession())) return;
-  loginView.hidden = true;
-  signupView.hidden = true;
-  appView.hidden = false;
-
-  // The home page: shared calendar and posts.
-  const profile = (await loadProfile(user.id)) ?? { id: user.id };
-  const member = { user, isAdmin: Boolean(profile.is_admin) };
-  document.querySelector("event-calendar").start(member);
-  document.querySelector("member-feed").start(member);
+  const profile = await loadProfile(user.id);
+  window.location.replace(profile?.is_admin ? "/members/admin/" : "/members/bisque/");
 };
 
 supabase.auth.onAuthStateChange((event, session) => {

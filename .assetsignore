@@ -12,3 +12,4 @@ wrangler.jsonc
 .gitignore
 .assetsignore
 CNAME
+.dev-accounts.txt

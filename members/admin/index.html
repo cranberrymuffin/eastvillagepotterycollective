@@ -20,17 +20,32 @@
         <p class="agreement-section form-status" id="page-status" hidden></p>
 
         <div id="admin-view" hidden>
+          <section class="agreement-section" aria-labelledby="lookup-heading">
+            <h2 id="lookup-heading">Look up a piece number</h2>
+            <form class="member-form" id="lookup-form">
+              <label class="field">
+                <span>Piece number</span>
+                <input
+                  type="text"
+                  name="number"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="e.g. #0003"
+                  required
+                />
+              </label>
+              <button class="button" type="submit">Look up</button>
+              <p class="form-status" role="status" aria-live="polite"></p>
+            </form>
+            <ul class="kiln-list" id="lookup-result" hidden></ul>
+          </section>
+
           <section class="agreement-section" aria-labelledby="add-heading">
             <h2 id="add-heading">Add a member</h2>
             <form class="member-form" id="add-member-form">
               <label class="field">
                 <span>Email</span>
                 <input type="email" name="email" autocomplete="off" required />
-              </label>
-              <tier-picker name="tier" required></tier-picker>
-              <label class="field">
-                <span>Membership starts</span>
-                <input type="date" name="starts_on" required />
               </label>
               <label class="field">
                 <span>Name (optional)</span>
@@ -39,8 +54,7 @@
               <p class="field-note">
                 This registers their email. They then create their account at
                 eastvillagepottery.com/members/ with that email and a password
-                of their choice. Only registered emails can sign up. Their
-                membership starts on the date above, not the day they sign up.
+                of their choice. Only registered emails can sign up.
               </p>
               <button class="button" type="submit">Register member</button>
               <p class="form-status" role="status" aria-live="polite"></p>
@@ -52,11 +66,12 @@
           </section>
 
           <section class="agreement-section" aria-labelledby="members-heading">
-            <h2 id="members-heading">Membership history</h2>
+            <h2 id="members-heading">Firing logs</h2>
             <p>
-              Open a member to change their tier, end their membership, or
-              activate a new one. Their history lists every tier they've had;
-              use Edit to correct a date.
+              Open a member to see every firing they've logged and what each
+              one costs. Bisque firing is $0.06 per cubic inch (including the
+              first glaze firing); each additional glaze firing is $0.03 per
+              cubic inch.
             </p>
             <p class="field-note" id="members-empty" hidden>No members yet.</p>
             <ul class="admin-member-list" id="member-list"></ul>
@@ -64,7 +79,7 @@
         </div>
       </article>
     </main>
-    <script type="module" src="/components/site-nav.js?v=6"></script>
-    <script type="module" src="/members/admin/admin.js?v=5"></script>
+    <script type="module" src="/components/site-nav.js?v=8"></script>
+    <script type="module" src="/members/admin/admin.js?v=8"></script>
   </body>
 </html>

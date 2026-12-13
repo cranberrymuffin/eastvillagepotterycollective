@@ -42,46 +42,7 @@
                   placeholder="e.g. she/her, he/him, they/them"
                 />
               </label>
-              <label class="field">
-                <span>Bio</span>
-                <textarea name="bio" rows="4" maxlength="1000"></textarea>
-              </label>
               <button class="button" type="submit">Save profile</button>
-              <p class="form-status" role="status" aria-live="polite"></p>
-            </form>
-          </section>
-
-          <section
-            class="agreement-section"
-            id="membership-section"
-            aria-labelledby="membership-heading"
-          >
-            <h2 id="membership-heading">Membership</h2>
-            <form class="member-form" id="tier-form">
-              <tier-picker name="tier" required></tier-picker>
-              <p class="field-note">
-                Statements bill the tier you have on the 1st of each month, so
-                a change shows up on next month's statement.
-              </p>
-              <button class="button" type="submit">Save tier</button>
-              <p class="form-status" role="status" aria-live="polite"></p>
-            </form>
-            <div class="tier-history" id="tier-history" hidden>
-              <h3>Past tiers</h3>
-              <ul id="tier-history-list"></ul>
-            </div>
-          </section>
-
-          <section
-            class="agreement-section"
-            id="payment-section"
-            aria-labelledby="payment-heading"
-          >
-            <h2 id="payment-heading">Payment</h2>
-            <p class="payment-status" id="payment-status" hidden></p>
-            <form class="member-form" id="payment-form">
-              <payment-fields legend="How you pay"></payment-fields>
-              <button class="button" type="submit">Save payment details</button>
               <p class="form-status" role="status" aria-live="polite"></p>
             </form>
           </section>
@@ -137,7 +98,7 @@
         </div>
       </article>
     </main>
-    <script type="module" src="/components/site-nav.js?v=6"></script>
-    <script type="module" src="/members/account/account.js?v=8"></script>
+    <script type="module" src="/components/site-nav.js?v=8"></script>
+    <script type="module" src="/members/account/account.js?v=9"></script>
   </body>
 </html>

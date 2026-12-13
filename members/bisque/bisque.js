@@ -7,8 +7,8 @@ import {
   withForm,
   el,
 } from "../shared.js?v=4";
-import { formatVolume, formatPieceNumber, PIECE_STATUSES } from "../studio.js?v=4";
-import "../components/piece-fields.js";
+import { formatVolume, formatPieceNumber, FIRING_TYPES } from "../studio.js?v=6";
+import "../components/piece-fields.js?v=2";
 
 const BUCKET = "piece-photos";
 const MAX_PHOTOS = 4;
@@ -27,9 +27,9 @@ if (!supabase) {
 let currentUser = null;
 
 requireMember(async (user) => {
-  // The studio account has no bisque log; it sees members' pieces on Invoices.
+  // The studio account has no firing log; it sees every member's on Members.
   if ((await loadProfile(user.id))?.is_admin) {
-    window.location.replace("/members/invoices/");
+    window.location.replace("/members/admin/");
     return;
   }
   currentUser = user;
@@ -84,7 +84,7 @@ pieceForm.addEventListener("submit", async (event) => {
     pieceFields.reset();
     setStatus(
       pieceForm,
-      `Piece submitted ${new Date().toLocaleDateString(undefined, {
+      `Firing logged ${new Date().toLocaleDateString(undefined, {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -130,12 +130,12 @@ const renderPiece = (piece, photoUrls) => {
   title.append(el("h3", null, piece.title));
   heading.append(
     title,
-    el("span", `piece-status status-${piece.status}`, PIECE_STATUSES[piece.status] ?? piece.status),
+    el("span", "piece-status", FIRING_TYPES[piece.firing_type]?.label ?? piece.firing_type),
   );
   body.append(heading);
 
   const submitted = new Date(piece.submitted_at);
-  const date = el("p", "piece-date", "Submitted ");
+  const date = el("p", "piece-date", "Logged ");
   const time = el(
     "time",
     null,
@@ -157,13 +157,13 @@ const renderPiece = (piece, photoUrls) => {
     el(
       "p",
       "piece-meta",
-      `${length} × ${width} × ${height} in · ${formatVolume(length, width, height)}`,
+      `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.firing_type)}`,
     ),
   );
   if (piece.description) body.append(el("p", "piece-description", piece.description));
 
-  // Members can change or remove a piece until it's been fired.
-  if (piece.status === "submitted") {
+  // Members can fix or remove their own entries.
+  {
     const actions = el("div", "piece-actions");
     const edit = el("button", "button button-quiet", "Edit");
     edit.type = "button";

@@ -125,14 +125,6 @@ async function signup(env, request, { email, password, full_name }) {
       isAdmin ? 1 : 0,
     ),
   ];
-  // The registered tier starts the member's history on the studio's date.
-  if (registration && !isAdmin) {
-    statements.push(
-      env.DB.prepare(
-        "insert into membership_periods (id, user_id, tier, starts_on) values (?, ?, ?, ?)",
-      ).bind(crypto.randomUUID(), user.id, registration.tier, registration.starts_on),
-    );
-  }
   statements.push(env.DB.prepare("delete from member_registrations where email = ?").bind(email));
   await env.DB.batch(statements);
   return startSession(env, request, user);

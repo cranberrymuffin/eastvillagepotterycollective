@@ -114,19 +114,14 @@ class SiteNav extends HTMLElement {
       } catch {}
       window.location.assign("/members/");
     });
-    // The studio account has no bisque log; it sees every member instead.
+    // The studio account has no firing log; it sees every member's instead.
     const links = isAdmin()
       ? [
-          ["/members/", "Home"],
-          ["/members/invoices/", "Invoices"],
-          ["/members/kiln/", "Kiln"],
           ["/members/admin/", "Members"],
           ["/members/account/", "Account settings"],
         ]
       : [
-          ["/members/", "Home"],
-          ["/members/bisque/", "Bisque log"],
-          ["/members/invoices/", "Invoices"],
+          ["/members/bisque/", "Firing log"],
           ["/members/account/", "Account settings"],
         ];
     submenu.append(...links.map(makeLink), signOut);

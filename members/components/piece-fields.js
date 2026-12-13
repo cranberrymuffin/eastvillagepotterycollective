@@ -1,7 +1,7 @@
-// <piece-fields>: title, description, size and a live firing-cost estimate
-// for a piece. Used by the "Submit a piece" form and the edit form on each
+// <piece-fields>: title, description, firing type, size and the live firing
+// cost for a logged piece. Used by the "Submit a piece" form and the edit form on each
 // piece card. Renders into light DOM so the inputs belong to the parent form.
-import { formatVolume } from "../studio.js?v=3";
+import { formatVolume, FIRING_TYPES } from "../studio.js?v=6";
 
 const DIMENSIONS = [
   ["length_in", "Length"],
@@ -22,6 +22,11 @@ class PieceFields extends HTMLElement {
         <span>Description</span>
         <textarea name="description" rows="3" maxlength="2000"></textarea>
       </label>
+      <label class="field">
+        <span>Firing</span>
+        <select name="firing_type" required></select>
+      </label>
+      <p class="field-note firing-note"></p>
       <fieldset class="dimensions">
         <legend>Size (inches)</legend>
       </fieldset>
@@ -37,7 +42,13 @@ class PieceFields extends HTMLElement {
       fieldset.append(field);
     });
 
+    const select = this.#input("firing_type");
+    Object.entries(FIRING_TYPES).forEach(([value, type]) => {
+      select.append(new Option(type.label, value));
+    });
+
     this.addEventListener("input", this.#updateEstimate);
+    this.#updateEstimate();
   }
 
   #input(name) {
@@ -51,6 +62,7 @@ class PieceFields extends HTMLElement {
     return {
       title: this.#input("title").value.trim(),
       description: this.#input("description").value.trim() || null,
+      firing_type: this.#input("firing_type").value,
       length_in,
       width_in,
       height_in,
@@ -60,6 +72,7 @@ class PieceFields extends HTMLElement {
   set value(piece) {
     this.#input("title").value = piece.title ?? "";
     this.#input("description").value = piece.description ?? "";
+    this.#input("firing_type").value = piece.firing_type ?? "bisque";
     DIMENSIONS.forEach(([name]) => {
       this.#input(name).value = piece[name] == null ? "" : Number(piece[name]);
     });
@@ -76,10 +89,11 @@ class PieceFields extends HTMLElement {
   }
 
   #updateEstimate = () => {
-    const { length_in, width_in, height_in } = this.value;
+    const { length_in, width_in, height_in, firing_type } = this.value;
+    this.querySelector(".firing-note").textContent = FIRING_TYPES[firing_type]?.note ?? "";
     this.querySelector(".volume-estimate").textContent =
       length_in && width_in && height_in
-        ? formatVolume(length_in, width_in, height_in)
+        ? formatVolume(length_in, width_in, height_in, firing_type)
         : "";
   };
 }

@@ -4,17 +4,6 @@ import { TABLES, PolicyError } from "./policies.js";
 
 const OPS = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
 
-export const nyToday = (offsetDays = 0) => {
-  const date = new Date(Date.now() + offsetDays * 86400000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(date);
-};
-
-export const dayBefore = (isoDate) => {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-};
-
 const bad = (message) => new PolicyError(message, "PGRST100", 400);
 
 const toSql = (value) => (typeof value === "boolean" ? (value ? 1 : 0) : value);
@@ -100,16 +89,24 @@ async function insert(env, me, name, table, query) {
     return row;
   });
   const returning = table.columns.join(", ");
-  const statements = rows.map((row) => {
+  const statements = rows.flatMap((row) => {
     const keys = Object.keys(row);
     const placeholders = keys.map(() => "?");
+    const steps = [];
+    // Piece numbers come from a counter that only goes up, so a number is
+    // never reused after an entry is removed. The batch runs as one
+    // transaction, so the bump and the insert can't be split.
     if (name === "pieces") {
+      steps.push(env.DB.prepare("update counters set value = value + 1 where name = 'piece_number'"));
       keys.push("piece_number");
-      placeholders.push("(select coalesce(max(piece_number), 0) + 1 from pieces)");
+      placeholders.push("(select value from counters where name = 'piece_number')");
     }
-    return env.DB.prepare(
-      `insert into ${name} (${keys.join(", ")}) values (${placeholders.join(", ")}) returning ${returning}`,
-    ).bind(...Object.values(row));
+    steps.push(
+      env.DB.prepare(
+        `insert into ${name} (${keys.join(", ")}) values (${placeholders.join(", ")}) returning ${returning}`,
+      ).bind(...Object.values(row)),
+    );
+    return steps;
   });
   const results = await env.DB.batch(statements);
   return results.flatMap((r) => r.results).map((row) => shape(table, row));
@@ -140,9 +137,6 @@ async function update(env, me, name, table, query) {
        where rowid in (${ids.map(() => "?").join(", ")})`,
     ).bind(...Object.values(values), ...ids),
   ];
-  if (name === "profiles" && "tier" in values) {
-    for (const row of rows) statements.push(...tierChange(env, row, values.tier));
-  }
   statements.push(
     env.DB.prepare(
       `select ${table.columns.join(", ")} from ${name} where rowid in (${ids.map(() => "?").join(", ")})`,
@@ -150,30 +144,6 @@ async function update(env, me, name, table, query) {
   );
   const results = await env.DB.batch(statements);
   return results.at(-1).results.map((row) => shape(table, row));
-}
-
-// A member picking a new tier on My account ends the current period
-// yesterday and starts the new one today (New York dates). Changing again the
-// same day replaces today's. Studio accounts have no tier history.
-function tierChange(env, profile, tier) {
-  if (profile.is_admin || profile.tier === tier) return [];
-  const today = nyToday();
-  const stmts = [
-    env.DB.prepare(
-      "delete from membership_periods where user_id = ? and ends_on is null and starts_on >= ?",
-    ).bind(profile.id, today),
-    env.DB.prepare(
-      "update membership_periods set ends_on = ? where user_id = ? and ends_on is null",
-    ).bind(dayBefore(today), profile.id),
-  ];
-  if (tier) {
-    stmts.push(
-      env.DB.prepare(
-        "insert into membership_periods (id, user_id, tier, starts_on) values (?, ?, ?, ?)",
-      ).bind(crypto.randomUUID(), profile.id, tier, today),
-    );
-  }
-  return stmts;
 }
 
 async function remove(env, me, name, table, query) {
@@ -196,58 +166,3 @@ export async function runQuery(env, me, query) {
   if (!action) throw bad(`Unknown action ${query.action}`);
   return action(env, me, query.table, table, query);
 }
-
-// Studio membership actions (were Postgres functions). Each runs as one batch,
-// so the history is never left half-changed.
-export const RPCS = {
-  async start_membership_tier(env, me, { member, new_tier, starting }) {
-    if (!me.isAdmin) throw new PolicyError("Only the studio can change memberships");
-    if (!starting) throw new PolicyError("Choose a start date", "22023", 400);
-    const open = await env.DB.prepare(
-      "select id, starts_on from membership_periods where user_id = ? and ends_on is null",
-    )
-      .bind(member)
-      .first();
-    if (open && open.starts_on > starting) {
-      throw new PolicyError(
-        `The new tier must start after the current one started (${open.starts_on})`,
-        "22023",
-        400,
-      );
-    }
-    if (open && open.starts_on === starting) {
-      await env.DB.prepare("update membership_periods set tier = ? where id = ?")
-        .bind(new_tier, open.id)
-        .run();
-      return null;
-    }
-    const statements = [];
-    if (open) {
-      statements.push(
-        env.DB.prepare("update membership_periods set ends_on = ? where id = ?").bind(
-          dayBefore(starting),
-          open.id,
-        ),
-      );
-    }
-    statements.push(
-      env.DB.prepare(
-        "insert into membership_periods (id, user_id, tier, starts_on) values (?, ?, ?, ?)",
-      ).bind(crypto.randomUUID(), member, new_tier, starting),
-    );
-    await env.DB.batch(statements);
-    return null;
-  },
-
-  async end_membership(env, me, { member, last_day }) {
-    if (!me.isAdmin) throw new PolicyError("Only the studio can change memberships");
-    if (!last_day) throw new PolicyError("Choose the last day", "22023", 400);
-    const { meta } = await env.DB.prepare(
-      "update membership_periods set ends_on = ? where user_id = ? and ends_on is null",
-    )
-      .bind(last_day, member)
-      .run();
-    if (!meta.changes) throw new PolicyError("This member has no active membership", "22023", 400);
-    return null;
-  },
-};

@@ -1,29 +1,24 @@
 // Studio details used across the members pages.
 
-// Keep in step with the fees on /membership/.
-export const TIERS = {
-  tier_1: { name: "Tier 1", price: 300, perks: "Membership benefits" },
-  tier_2: {
-    name: "Tier 2",
-    price: 325,
-    perks: "Membership benefits + 50 lb of white stoneware clay",
+// What each logged firing costs, per cubic inch. Only bisque is charged: it
+// covers the piece's first glaze firing too. Any glaze firing after that is
+// an additional glaze firing. Keep in step with the fees on /membership/.
+export const FIRING_TYPES = {
+  bisque: {
+    label: "Bisque firing",
+    rate: 0.06,
+    note: "$0.06 per cubic inch. Includes the first glaze firing.",
   },
-  tier_3: {
-    name: "Tier 3",
-    price: 350,
-    perks: "Membership benefits + 50 lb of special clay",
+  additional_glaze: {
+    label: "Additional glaze firing",
+    rate: 0.03,
+    note: "$0.03 per cubic inch, for each glaze firing after the first.",
   },
 };
 
-export const tierLabel = (tier) =>
-  TIERS[tier] ? `${TIERS[tier].name} · $${TIERS[tier].price}/month` : "No tier chosen";
-
-// Bisque + glaze firing, per the fees on /membership/.
-export const FIRING_RATE_PER_CUBIC_INCH = 0.06;
-
 // Firing fee in dollars, rounded to the cent.
-export const firingCost = (length, width, height) =>
-  Math.round(length * width * height * FIRING_RATE_PER_CUBIC_INCH * 100) / 100;
+export const firingCost = (length, width, height, type = "bisque") =>
+  Math.round(length * width * height * (FIRING_TYPES[type]?.rate ?? 0) * 100) / 100;
 
 export const formatMoney = (dollars) =>
   dollars.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -31,28 +26,7 @@ export const formatMoney = (dollars) =>
 export const formatCubicInches = (length, width, height) =>
   `${(length * width * height).toLocaleString(undefined, { maximumFractionDigits: 1 })} in³`;
 
-export const formatVolume = (length, width, height) =>
-  `${formatCubicInches(length, width, height)} · est. $${firingCost(length, width, height).toFixed(2)} to fire`;
-
-// The studio's time zone: statements follow New York dates.
-export const STUDIO_TIME_ZONE = "America/New_York";
-
-// Plain dates ("2026-03-14", like membership_periods.starts_on), shown as written.
-export const formatPlainDate = (date, month = "long") => {
-  const [year, monthNumber, day] = date.split("-").map(Number);
-  return new Date(year, monthNumber - 1, day).toLocaleDateString(undefined, {
-    month,
-    day: "numeric",
-    year: "numeric",
-  });
-};
+export const formatVolume = (length, width, height, type = "bisque") =>
+  `${formatCubicInches(length, width, height)} · ${formatMoney(firingCost(length, width, height, type))}`;
 
 export const formatPieceNumber = (number) => `#${String(number).padStart(4, "0")}`;
-
-// A piece's journey through the bisque kiln (pieces.status). The studio
-// moves pieces along on the Kiln page.
-export const PIECE_STATUSES = {
-  submitted: "Ready for bisque",
-  in_kiln: "In the kiln",
-  ready_for_pickup: "Ready for pickup",
-};
