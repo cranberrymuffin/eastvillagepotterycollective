@@ -555,6 +555,7 @@ piece-fields {
   display: none;
 }
 
+.field-note.is-error,
 .form-status.is-error {
   color: var(--awning-red) !important;
 }

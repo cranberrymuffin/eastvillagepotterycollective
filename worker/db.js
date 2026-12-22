@@ -125,10 +125,10 @@ async function targetRows(env, me, name, table, query, allow) {
 
 async function update(env, me, name, table, query) {
   if (!table.update) throw new PolicyError(`You can't change ${name}`);
-  let values = pickAllowed(query.values ?? {}, table.update.columns(me));
-  if (table.update.clean) values = table.update.clean(values);
+  const wanted = pickAllowed(query.values ?? {}, table.update.columns(me));
   const rows = await targetRows(env, me, name, table, query, table.update.allow);
-  if (!rows.length || !Object.keys(values).length) return rows.map((row) => shape(table, row));
+  if (!rows.length || !Object.keys(wanted).length) return rows.map((row) => shape(table, row));
+  const values = table.update.check?.(wanted, rows) ?? wanted;
 
   const ids = rows.map((row) => row.__rowid);
   const statements = [

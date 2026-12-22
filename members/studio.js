@@ -1,24 +1,50 @@
 // Studio details used across the members pages.
 
-// What each logged firing costs, per cubic inch. Only bisque is charged: it
-// covers the piece's first glaze firing too. Any glaze firing after that is
-// an additional glaze firing. Keep in step with the fees on /membership/.
+// The kinds of firing members log. Bisque covers the piece's first glaze
+// firing too; any glaze firing after that is an additional glaze firing.
+// The studio sets the price of each on the Members page (see loadRates).
 export const FIRING_TYPES = {
   bisque: {
     label: "Bisque firing",
-    rate: 0.06,
-    note: "$0.06 per cubic inch. Includes the first glaze firing.",
+    note: "Includes the first glaze firing.",
   },
   additional_glaze: {
     label: "Additional glaze firing",
-    rate: 0.03,
-    note: "$0.03 per cubic inch, for each glaze firing after the first.",
+    note: "For each glaze firing after the first.",
   },
 };
 
-// Firing fee in dollars, rounded to the cent.
-export const firingCost = (length, width, height, type = "bisque") =>
-  Math.round(length * width * height * (FIRING_TYPES[type]?.rate ?? 0) * 100) / 100;
+// The shortest piece members may fire.
+export const MIN_HEIGHT_IN = 3;
+
+// Today's prices in dollars per cubic inch, by firing type; null if they
+// can't be loaded. A logged firing keeps its own rate (piece.rate).
+export const loadRates = async () => {
+  try {
+    const response = await fetch("/api/firing-rates");
+    if (!response.ok) throw new Error(`Firing rates: ${response.status}`);
+    return (await response.json()).data;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+};
+
+// "$0.06", or "$0.065" when a rate has fractions of a cent.
+export const formatRate = (rate) =>
+  rate.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+
+// Fills in every <span data-rate="bisque"> on the page.
+export const showRates = (rates) => {
+  if (!rates) return;
+  document.querySelectorAll("[data-rate]").forEach((node) => {
+    node.textContent = formatRate(rates[node.dataset.rate]);
+  });
+};
+
+// Firing fee in dollars, rounded to the cent. `rate` is per cubic inch.
+export const firingCost = (length, width, height, rate) =>
+  Math.round(length * width * height * rate * 100) / 100;
 
 export const formatMoney = (dollars) =>
   dollars.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -26,8 +52,8 @@ export const formatMoney = (dollars) =>
 export const formatCubicInches = (length, width, height) =>
   `${(length * width * height).toLocaleString(undefined, { maximumFractionDigits: 1 })} in³`;
 
-export const formatVolume = (length, width, height, type = "bisque") =>
-  `${formatCubicInches(length, width, height)} · ${formatMoney(firingCost(length, width, height, type))}`;
+export const formatVolume = (length, width, height, rate) =>
+  `${formatCubicInches(length, width, height)} · ${formatMoney(firingCost(length, width, height, rate))}`;
 
 export const formatPieceNumber = (number) => `#${String(number).padStart(4, "0")}`;
 

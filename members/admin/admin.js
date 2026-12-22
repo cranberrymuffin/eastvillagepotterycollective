@@ -19,7 +19,9 @@ import {
   monthKey,
   monthLabel,
   monthRange,
-} from "../studio.js?v=7";
+  loadRates,
+  showRates,
+} from "../studio.js?v=8";
 
 const adminView = document.querySelector("#admin-view");
 const addForm = document.querySelector("#add-member-form");
@@ -30,6 +32,7 @@ const memberList = document.querySelector("#member-list");
 const membersEmpty = document.querySelector("#members-empty");
 const monthInput = document.querySelector("#month-form").month;
 const monthTotal = document.querySelector("#month-total");
+const ratesForm = document.querySelector("#rates-form");
 const zelleForm = document.querySelector("#zelle-form");
 const sendBillsForm = document.querySelector("#send-bills-form");
 const sendBillsButton = document.querySelector("#send-bills-button");
@@ -52,7 +55,7 @@ const shortDateTime = (iso) =>
   });
 
 const PIECE_COLUMNS =
-  "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, submitted_at, edited_at";
+  "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, rate, submitted_at, edited_at";
 
 // Registering a member ---------------------------------------------------------
 // Registering an email lets that person create their own account on the
@@ -147,7 +150,7 @@ async function loadRegistrations() {
 // entry, newest first. Earlier months stay in the database; pick one to see it.
 
 const pieceCost = (piece) =>
-  firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.firing_type);
+  firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.rate);
 
 const totalCost = (pieces) =>
   pieces.reduce((sum, piece) => sum + Math.round(pieceCost(piece) * 100), 0) / 100;
@@ -172,7 +175,7 @@ const renderPiece = (piece) => {
   const meta = el(
     "p",
     "piece-meta",
-    `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.firing_type)} · logged ${shortDate(piece.submitted_at)}`,
+    `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.rate)} · logged ${shortDate(piece.submitted_at)}`,
   );
   item.append(title, meta);
   if (piece.edited_at) {
@@ -254,6 +257,42 @@ async function loadMembers() {
   );
 }
 
+// Firing prices ------------------------------------------------------------------
+
+async function showCurrentRates() {
+  const rates = await loadRates();
+  if (!rates) {
+    setStatus(ratesForm, "Couldn't load the current prices. Please refresh.", true);
+    return;
+  }
+  showRates(rates);
+  Object.keys(FIRING_TYPES).forEach((type) => {
+    ratesForm.elements[type].value = rates[type];
+  });
+}
+
+ratesForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  withForm(ratesForm, "Saving…", async () => {
+    const results = await Promise.all(
+      Object.keys(FIRING_TYPES).map((type) =>
+        supabase
+          .from("settings")
+          .update({ value: ratesForm.elements[type].value })
+          .eq("key", `rate_${type}`),
+      ),
+    );
+    const failed = results.find(({ error }) => error);
+    if (failed) {
+      console.error(failed.error);
+      setStatus(ratesForm, "Couldn't save both prices. Please check them and try again.", true);
+      return;
+    }
+    setStatus(ratesForm, "Prices saved. They apply to firings logged from now on.");
+    await showCurrentRates();
+  });
+});
+
 // Billing ------------------------------------------------------------------------
 
 async function loadZelle() {
@@ -323,4 +362,5 @@ requireMember(async (user) => {
   loadRegistrations();
   loadMembers();
   loadZelle();
+  showCurrentRates();
 });

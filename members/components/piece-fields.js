@@ -1,7 +1,7 @@
 // <piece-fields>: title, description, firing type, size and the live firing
 // cost for a logged piece. Used by the "Submit a piece" form and the edit form on each
 // piece card. Renders into light DOM so the inputs belong to the parent form.
-import { formatVolume, FIRING_TYPES } from "../studio.js?v=7";
+import { formatVolume, formatRate, FIRING_TYPES, MIN_HEIGHT_IN } from "../studio.js?v=8";
 
 const DIMENSIONS = [
   ["length_in", "Length"],
@@ -9,10 +9,16 @@ const DIMENSIONS = [
   ["height_in", "Height"],
 ];
 
+let noteCount = 0;
+
 class PieceFields extends HTMLElement {
+  #rates = null; // today's prices
+  #logged = null; // the entry being edited, which keeps its own rate
+
   connectedCallback() {
     if (this.hasChildNodes()) return;
 
+    const noteId = `height-note-${++noteCount}`;
     this.innerHTML = `
       <label class="field">
         <span>Title</span>
@@ -30,6 +36,7 @@ class PieceFields extends HTMLElement {
       <fieldset class="dimensions">
         <legend>Size (inches)</legend>
       </fieldset>
+      <p class="field-note height-note" id="${noteId}" aria-live="polite"></p>
       <p class="field-note volume-estimate"></p>`;
 
     const fieldset = this.querySelector("fieldset");
@@ -42,6 +49,8 @@ class PieceFields extends HTMLElement {
       fieldset.append(field);
     });
 
+    this.#input("height_in").setAttribute("aria-describedby", noteId);
+
     const select = this.#input("firing_type");
     Object.entries(FIRING_TYPES).forEach(([value, type]) => {
       select.append(new Option(type.label, value));
@@ -53,6 +62,12 @@ class PieceFields extends HTMLElement {
 
   #input(name) {
     return this.querySelector(`[name="${name}"]`);
+  }
+
+  // Today's prices, from loadRates().
+  set rates(rates) {
+    this.#rates = rates;
+    this.#updateEstimate();
   }
 
   get value() {
@@ -70,6 +85,7 @@ class PieceFields extends HTMLElement {
   }
 
   set value(piece) {
+    this.#logged = piece;
     this.#input("title").value = piece.title ?? "";
     this.#input("description").value = piece.description ?? "";
     this.#input("firing_type").value = piece.firing_type ?? "bisque";
@@ -88,12 +104,36 @@ class PieceFields extends HTMLElement {
     this.#input("title").focus();
   }
 
+  // Says so, and blocks saving, when the height is under the minimum.
+  // Entries from before the minimum can keep their height.
+  #checkHeight() {
+    const input = this.#input("height_in");
+    const height = Number(input.value);
+    const tooShort =
+      input.value !== "" && height < MIN_HEIGHT_IN && height !== Number(this.#logged?.height_in);
+    const note = this.querySelector(".height-note");
+    note.textContent = tooShort
+      ? `Height must be at least ${MIN_HEIGHT_IN} inches. This piece is too short to fire.`
+      : `Pieces must be at least ${MIN_HEIGHT_IN} inches tall.`;
+    note.classList.toggle("is-error", tooShort);
+    input.setAttribute("aria-invalid", String(tooShort));
+    input.setCustomValidity(tooShort ? note.textContent : "");
+  }
+
   #updateEstimate = () => {
+    this.#checkHeight();
     const { length_in, width_in, height_in, firing_type } = this.value;
-    this.querySelector(".firing-note").textContent = FIRING_TYPES[firing_type]?.note ?? "";
+    const rate =
+      firing_type === this.#logged?.firing_type ? this.#logged.rate : this.#rates?.[firing_type];
+    this.querySelector(".firing-note").textContent = [
+      rate != null && `${formatRate(rate)} per cubic inch.`,
+      FIRING_TYPES[firing_type]?.note,
+    ]
+      .filter(Boolean)
+      .join(" ");
     this.querySelector(".volume-estimate").textContent =
-      length_in && width_in && height_in
-        ? formatVolume(length_in, width_in, height_in, firing_type)
+      rate != null && length_in && width_in && height_in
+        ? formatVolume(length_in, width_in, height_in, rate)
         : "";
   };
 }

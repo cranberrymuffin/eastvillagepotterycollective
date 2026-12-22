@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex" />
     <title>Members | East Village Pottery Collective</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/style.css?v=15" />
+    <link rel="stylesheet" href="/style.css?v=16" />
   </head>
   <body>
     <main class="page membership-page">
@@ -45,6 +45,27 @@
             <ul class="registration-list" id="registration-list"></ul>
           </section>
 
+          <section class="agreement-section" aria-labelledby="prices-heading">
+            <h2 id="prices-heading">Firing prices</h2>
+            <form class="member-form" id="rates-form">
+              <label class="field">
+                <span>Bisque firing, $ per cubic inch</span>
+                <input type="number" name="bisque" min="0.0001" max="10" step="0.0001" inputmode="decimal" required />
+              </label>
+              <label class="field">
+                <span>Additional glaze firing, $ per cubic inch</span>
+                <input type="number" name="additional_glaze" min="0.0001" max="10" step="0.0001" inputmode="decimal" required />
+              </label>
+              <p class="field-note">
+                New prices apply to firings logged from then on, and show on
+                the membership page and the firing log. Firings already logged
+                keep the price they were logged at.
+              </p>
+              <button class="button" type="submit">Save prices</button>
+              <p class="form-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+
           <section class="agreement-section" aria-labelledby="billing-heading">
             <h2 id="billing-heading">Billing</h2>
             <p>
@@ -66,8 +87,10 @@
             <h2 id="members-heading">Firing logs</h2>
             <p>
               Each member's firings and total for the month. Bisque firing is
-              $0.06 per cubic inch (including the first glaze firing); each
-              additional glaze firing is $0.03 per cubic inch.
+              <span data-rate="bisque">$0.06</span> per cubic inch (including the
+              first glaze firing); each additional glaze firing is
+              <span data-rate="additional_glaze">$0.03</span> per cubic inch. Firings
+              logged before a price change keep their old price.
             </p>
             <form class="member-form" id="month-form">
               <label class="field">
@@ -95,6 +118,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
-    <script type="module" src="/members/admin/admin.js?v=12"></script>
+    <script type="module" src="/members/admin/admin.js?v=13"></script>
   </body>
 </html>

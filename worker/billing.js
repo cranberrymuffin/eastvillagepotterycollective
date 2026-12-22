@@ -9,6 +9,7 @@ import {
   formatMoney,
   formatPieceNumber,
   formatCubicInches,
+  formatRate,
   monthKey,
   monthLabel,
   monthRange,
@@ -41,14 +42,17 @@ export const monthToBillNow = (now = new Date()) => {
   return monthKey(now);
 };
 
+const PRICE_NOTE =
+  "Each firing is charged at the price per cubic inch when it was logged. Bisque firing includes the first glaze firing.";
+
 const pieceLine = (piece) => {
   const [l, w, h] = [piece.length_in, piece.width_in, piece.height_in].map(Number);
   return {
     number: formatPieceNumber(piece.piece_number),
     title: piece.title,
     type: FIRING_TYPES[piece.firing_type]?.label ?? piece.firing_type,
-    size: `${l} × ${w} × ${h} in (${formatCubicInches(l, w, h)})`,
-    cents: Math.round(firingCost(l, w, h, piece.firing_type) * 100),
+    size: `${l} × ${w} × ${h} in (${formatCubicInches(l, w, h)} at ${formatRate(piece.rate)}/in³)`,
+    cents: Math.round(firingCost(l, w, h, piece.rate) * 100),
   };
 };
 
@@ -76,7 +80,7 @@ function buildBill({ member, pieces, month, zelleId, siteUrl, from }) {
     "",
     `Your firing log: ${siteUrl}/members/bisque/`,
     "",
-    "Bisque firing is $0.06 per cubic inch and includes the first glaze firing. Each additional glaze firing is $0.03 per cubic inch.",
+    PRICE_NOTE,
   ].join("\n");
 
   const rows = lines
@@ -97,7 +101,7 @@ function buildBill({ member, pieces, month, zelleId, siteUrl, from }) {
     </table>
     <p>${escapeHtml(payText)}</p>
     <p><a href="${escapeHtml(siteUrl)}/members/bisque/">Your firing log</a></p>
-    <p style="color:#6b5d52;font-size:13px">Bisque firing is $0.06 per cubic inch and includes the first glaze firing. Each additional glaze firing is $0.03 per cubic inch.</p>
+    <p style="color:#6b5d52;font-size:13px">${PRICE_NOTE}</p>
   </div>`;
 
   return {
@@ -125,7 +129,7 @@ export async function sendMonthlyBills(env, month) {
     env.DB.prepare("select value from settings where key = 'zelle_id'").first(),
     env.DB.prepare("select id, full_name, email from profiles where is_admin = 0").all(),
     env.DB.prepare(
-      `select piece_number, user_id, title, length_in, width_in, height_in, firing_type
+      `select piece_number, user_id, title, length_in, width_in, height_in, firing_type, rate
        from pieces where submitted_at >= ? and submitted_at < ? order by piece_number`,
     )
       .bind(start, end)

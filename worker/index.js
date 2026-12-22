@@ -30,6 +30,12 @@ const sameOrigin = (request) => {
   return !origin || origin === new URL(request.url).origin;
 };
 
+// Today's firing prices, e.g. { bisque: 0.06, additional_glaze: 0.03 }.
+async function firingRates(env) {
+  const { results } = await env.DB.prepare("select key, value from settings where key like 'rate_%'").all();
+  return Object.fromEntries(results.map(({ key, value }) => [key.slice("rate_".length), Number(value)]));
+}
+
 const requireMember = (me) => {
   if (!me) throw new AuthError("session_not_found", "Not signed in", 401);
   return me;
@@ -56,8 +62,10 @@ async function handleApi(env, request, url, ctx) {
   if (request.method !== "GET" && !sameOrigin(request)) {
     return errorBody("forbidden_origin", "Cross-site request refused", 403);
   }
-  const me = await currentUser(env, request);
   const path = url.pathname.slice("/api/".length);
+  // Public: the membership page shows the prices too.
+  if (path === "firing-rates" && request.method === "GET") return json({ data: await firingRates(env) });
+  const me = await currentUser(env, request);
 
   if (path.startsWith("auth/")) {
     const result = await handleAuth(env, request, path.slice("auth/".length), me);

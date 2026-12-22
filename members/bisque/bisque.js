@@ -16,8 +16,10 @@ import {
   monthKey,
   monthLabel,
   monthRange,
-} from "../studio.js?v=7";
-import "../components/piece-fields.js?v=3";
+  loadRates,
+  showRates,
+} from "../studio.js?v=8";
+import "../components/piece-fields.js?v=4";
 
 const pieceForm = document.querySelector("#piece-form");
 const pieceFields = pieceForm.querySelector("piece-fields");
@@ -30,6 +32,7 @@ if (!supabase) {
 }
 
 let currentUser = null;
+let rates = null;
 
 requireMember(async (user) => {
   // The studio account has no firing log; it sees every member's on Members.
@@ -40,7 +43,13 @@ requireMember(async (user) => {
   currentUser = user;
   document.querySelector("#bisque-view").hidden = false;
   loadPieces();
+  rates = await loadRates();
+  showRates(rates);
+  pieceFields.rates = rates;
 });
+
+// The Worker's own message when it refuses a piece's height.
+const saveError = (error, fallback) => (error.code === "piece_too_short" ? error.message : fallback);
 
 // Submitting a piece -------------------------------------------------------
 
@@ -68,7 +77,7 @@ pieceForm.addEventListener("submit", async (event) => {
     loadPieces();
   } catch (error) {
     console.error(error);
-    setStatus(pieceForm, "Something went wrong saving your piece. Please try again.", true);
+    setStatus(pieceForm, saveError(error, "Something went wrong saving your piece. Please try again."), true);
   } finally {
     button.disabled = false;
   }
@@ -117,7 +126,7 @@ const renderPiece = (piece) => {
     el(
       "p",
       "piece-meta",
-      `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.firing_type)}`,
+      `${length} × ${width} × ${height} in · ${formatVolume(length, width, height, piece.rate)}`,
     ),
   );
   if (piece.description) body.append(el("p", "piece-description", piece.description));
@@ -131,6 +140,7 @@ const renderPiece = (piece) => {
       item.replaceChildren(renderEditForm(piece));
       // <piece-fields> renders once it's in the page, so fill it after.
       const fields = item.querySelector("piece-fields");
+      fields.rates = rates;
       fields.value = piece;
       fields.focus();
     });
@@ -175,7 +185,7 @@ const renderEditForm = (piece) => {
         .single();
       if (error) {
         console.error(error);
-        setStatus(form, "Couldn't save your changes. Please try again.", true);
+        setStatus(form, saveError(error, "Couldn't save your changes. Please try again."), true);
       } else {
         loadPieces();
       }
@@ -236,7 +246,7 @@ async function loadPieces() {
       (sum, piece) =>
         sum +
         Math.round(
-          firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.firing_type) * 100,
+          firingCost(Number(piece.length_in), Number(piece.width_in), Number(piece.height_in), piece.rate) * 100,
         ),
       0,
     ) / 100;

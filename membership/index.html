@@ -32,7 +32,7 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Pottery Studio Membership | East Village Pottery Collective</title>
-    <link rel="stylesheet" href="/style.css?v=15" />
+    <link rel="stylesheet" href="/style.css?v=16" />
   </head>
   <body>
     <main class="page membership-page">
@@ -66,13 +66,15 @@
               <li>Shared worktables</li>
               <li>Reclaim clay</li>
               <li>
-                Bisque firing at cone 04 and glaze firing at cone 6 for $.06 per
-                cubic inch, encompassing both firings
+                Bisque firing at cone 04 and glaze firing at cone 6 for
+                <span data-rate="bisque">$0.06</span> per cubic inch, encompassing both
+                firings
               </li>
               <li>
-                Additional glaze or bisque refirings for $.03 per cubic inch
-                each
+                Additional glaze or bisque refirings for
+                <span data-rate="additional_glaze">$0.03</span> per cubic inch each
               </li>
+              <li>Pieces must be at least 3 inches tall to be fired</li>
               <li>A wonderful community of fellow potters</li>
             </ul>
           </section>
@@ -141,5 +143,9 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=8"></script>
+    <script type="module">
+      import { loadRates, showRates } from "/members/studio.js?v=8";
+      showRates(await loadRates());
+    </script>
   </body>
 </html>
