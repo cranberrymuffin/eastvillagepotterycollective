@@ -1,5 +1,5 @@
-// Accounts: email + password logins with a session cookie. Replaces Supabase
-// Auth. Only emails the studio registered (or ADMIN_EMAILS) can sign up.
+// Accounts: email + password logins with a session cookie. Only emails
+// the studio registered (or ADMIN_EMAILS) can sign up.
 import { PolicyError } from "./policies.js";
 import { sendEmail } from "./email.js";
 

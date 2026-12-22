@@ -1,12 +1,12 @@
 import {
-  supabase,
+  client,
   showNotConfigured,
   requireMember,
   loadProfile,
   setStatus,
   withForm,
   el,
-} from "../shared.js?v=4";
+} from "../shared.js?v=5";
 import {
   formatVolume,
   formatPieceNumber,
@@ -26,7 +26,7 @@ const pieceFields = pieceForm.querySelector("piece-fields");
 const pieceList = document.querySelector("#piece-list");
 const piecesEmpty = document.querySelector("#pieces-empty");
 
-if (!supabase) {
+if (!client) {
   showNotConfigured();
   throw new Error("Members API client is missing");
 }
@@ -60,7 +60,7 @@ pieceForm.addEventListener("submit", async (event) => {
   setStatus(pieceForm, "Saving…");
 
   try {
-    const { error } = await supabase.from("pieces").insert(pieceFields.value);
+    const { error } = await client.from("pieces").insert(pieceFields.value);
     if (error) throw error;
 
     pieceForm.reset();
@@ -177,7 +177,7 @@ const renderEditForm = (piece) => {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     withForm(form, "Saving…", async () => {
-      const { error } = await supabase
+      const { error } = await client
         .from("pieces")
         .update(fields.value)
         .eq("id", piece.id)
@@ -201,7 +201,7 @@ const monthSelect = document.querySelector("#month-select");
 monthSelect.addEventListener("change", () => loadPieces());
 
 async function loadMonths() {
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("pieces")
     .select("submitted_at")
     .eq("user_id", currentUser.id);
@@ -223,7 +223,7 @@ async function loadPieces() {
   const isCurrent = month === monthKey();
   const { start, end } = monthRange(month);
   // Filter to this member: admins can read everyone's pieces.
-  const { data: pieces, error } = await supabase
+  const { data: pieces, error } = await client
     .from("pieces")
     .select("*")
     .eq("user_id", currentUser.id)
@@ -263,7 +263,7 @@ async function loadPieces() {
 async function deletePiece(piece) {
   if (!window.confirm(`Remove "${piece.title}"?`)) return;
 
-  const { error } = await supabase.from("pieces").delete().eq("id", piece.id);
+  const { error } = await client.from("pieces").delete().eq("id", piece.id);
   if (error) {
     console.error(error);
     window.alert("Couldn't remove that piece. Please try again.");

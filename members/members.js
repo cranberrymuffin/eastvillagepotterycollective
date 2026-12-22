@@ -1,5 +1,5 @@
 import {
-  supabase,
+  client,
   emailRedirectTo,
   announceAuthChange,
   showNotConfigured,
@@ -10,7 +10,7 @@ import {
   verifySession,
   arrivedFromInvite,
   forgetAdmin,
-} from "./shared.js?v=4";
+} from "./shared.js?v=5";
 
 const loginView = document.querySelector("#login-view");
 const signupView = document.querySelector("#signup-view");
@@ -19,7 +19,7 @@ const loginForm = document.querySelector("#login-form");
 const signupForm = document.querySelector("#signup-form");
 const resendButton = document.querySelector("#resend-confirmation");
 
-if (!supabase) {
+if (!client) {
   showNotConfigured();
   throw new Error("Members API client is missing");
 }
@@ -66,7 +66,7 @@ const showSignedIn = async (user) => {
   window.location.replace(profile?.is_admin ? "/members/admin/" : "/members/bisque/");
 };
 
-supabase.auth.onAuthStateChange((event, session) => {
+client.auth.onAuthStateChange((event, session) => {
   // Deferred so handlers run after the login state has settled.
   setTimeout(() => {
     announceAuthChange();
@@ -96,7 +96,7 @@ loginForm.addEventListener("submit", (event) => {
   const data = new FormData(loginForm);
 
   withForm(loginForm, "Logging in…", async () => {
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error } = await client.auth.signInWithPassword({
       email: data.get("email").trim(),
       password: data.get("password"),
     });
@@ -126,7 +126,7 @@ resendButton.addEventListener("click", () => {
   const email = loginEmail();
   if (!email) return;
   withForm(loginForm, "Sending…", async () => {
-    const { error } = await supabase.auth.resend({
+    const { error } = await client.auth.resend({
       type: "signup",
       email,
       options: { emailRedirectTo },
@@ -145,7 +145,7 @@ document.querySelector("#forgot-password").addEventListener("click", () => {
   const email = loginEmail();
   if (!email) return;
   withForm(loginForm, "Sending…", async () => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await client.auth.resetPasswordForEmail(email, {
       redirectTo: emailRedirectTo,
     });
     if (error) {
@@ -167,7 +167,7 @@ signupForm.addEventListener("submit", (event) => {
   const data = new FormData(signupForm);
 
   withForm(signupForm, "Creating your account…", async () => {
-    const { data: result, error } = await supabase.auth.signUp({
+    const { data: result, error } = await client.auth.signUp({
       email: data.get("email").trim(),
       password: data.get("password"),
       options: { emailRedirectTo },

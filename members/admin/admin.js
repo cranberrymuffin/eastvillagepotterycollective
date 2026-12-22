@@ -2,14 +2,14 @@
 // and see each member's firing log. The Worker only lets admins do this;
 // this page just hides itself from everyone else.
 import {
-  supabase,
+  client,
   showNotConfigured,
   requireMember,
   loadProfile,
   setStatus,
   withForm,
   el,
-} from "../shared.js?v=4";
+} from "../shared.js?v=5";
 import {
   formatVolume,
   formatPieceNumber,
@@ -37,7 +37,7 @@ const zelleForm = document.querySelector("#zelle-form");
 const sendBillsForm = document.querySelector("#send-bills-form");
 const sendBillsButton = document.querySelector("#send-bills-button");
 
-if (!supabase) {
+if (!client) {
   showNotConfigured();
   throw new Error("Members API client is missing");
 }
@@ -66,7 +66,7 @@ addForm.addEventListener("submit", (event) => {
   const email = addForm.email.value.trim().toLowerCase();
   withForm(addForm, "Registering…", async () => {
     // Admins can read every profile, so check for an existing account first.
-    const { data: existing } = await supabase
+    const { data: existing } = await client
       .from("profiles")
       .select("id")
       .eq("email", email)
@@ -76,7 +76,7 @@ addForm.addEventListener("submit", (event) => {
       return;
     }
 
-    const { error } = await supabase.from("member_registrations").insert({
+    const { error } = await client.from("member_registrations").insert({
       email,
       full_name: addForm.full_name.value.trim() || null,
     });
@@ -101,7 +101,7 @@ addForm.addEventListener("submit", (event) => {
 });
 
 async function loadRegistrations() {
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("member_registrations")
     .select("email, full_name, registered_at")
     .order("registered_at", { ascending: false });
@@ -128,7 +128,7 @@ async function loadRegistrations() {
       remove.type = "button";
       remove.addEventListener("click", async () => {
         if (!window.confirm(`Remove the registration for ${registration.email}?`)) return;
-        const { error: removeError } = await supabase
+        const { error: removeError } = await client
           .from("member_registrations")
           .delete()
           .eq("email", registration.email);
@@ -215,18 +215,18 @@ async function loadMembers() {
     { data: pieces, error: piecesError },
     { data: bills },
   ] = await Promise.all([
-    supabase
+    client
       .from("profiles")
       .select("id, full_name, email")
       .eq("is_admin", false)
       .order("full_name"),
-    supabase
+    client
       .from("pieces")
       .select(PIECE_COLUMNS)
       .gte("submitted_at", start)
       .lt("submitted_at", end)
       .order("submitted_at", { ascending: false }),
-    supabase.from("monthly_bills").select("user_id, total_cents, sent_at").eq("month", month),
+    client.from("monthly_bills").select("user_id, total_cents, sent_at").eq("month", month),
   ]);
   if (error || piecesError) {
     console.error(error ?? piecesError);
@@ -276,7 +276,7 @@ ratesForm.addEventListener("submit", (event) => {
   withForm(ratesForm, "Saving…", async () => {
     const results = await Promise.all(
       Object.keys(FIRING_TYPES).map((type) =>
-        supabase
+        client
           .from("settings")
           .update({ value: ratesForm.elements[type].value })
           .eq("key", `rate_${type}`),
@@ -296,14 +296,14 @@ ratesForm.addEventListener("submit", (event) => {
 // Billing ------------------------------------------------------------------------
 
 async function loadZelle() {
-  const { data } = await supabase.from("settings").select("value").eq("key", "zelle_id").maybeSingle();
+  const { data } = await client.from("settings").select("value").eq("key", "zelle_id").maybeSingle();
   zelleForm.zelle_id.value = data?.value ?? "";
 }
 
 zelleForm.addEventListener("submit", (event) => {
   event.preventDefault();
   withForm(zelleForm, "Saving…", async () => {
-    const { error } = await supabase
+    const { error } = await client
       .from("settings")
       .update({ value: zelleForm.zelle_id.value.trim() })
       .eq("key", "zelle_id");
@@ -321,7 +321,7 @@ sendBillsForm.addEventListener("submit", (event) => {
   const month = monthInput.value || monthKey();
   if (!window.confirm(`Email bills for ${monthLabel(month)} to members who haven't been billed for it yet?`)) return;
   withForm(sendBillsForm, "Sending bills…", async () => {
-    const { data, error } = await supabase.api("billing/send", { month });
+    const { data, error } = await client.api("billing/send", { month });
     if (error) {
       console.error(error);
       setStatus(sendBillsForm, "Couldn't send bills. Please try again.", true);

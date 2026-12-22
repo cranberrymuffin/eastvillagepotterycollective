@@ -1,7 +1,7 @@
 // Shared by the members page and the My account page.
-import { supabase } from "./db.js?v=1";
+import { client } from "./db.js?v=2";
 
-export { supabase };
+export { client };
 
 // Invite emails are no longer sent (the studio registers members instead);
 // kept so old links still land on the password form.
@@ -47,7 +47,7 @@ export const forgetAdmin = () => rememberAdmin(false);
 
 // Loads the signed-in member's profile row (name, tier, payment details…).
 export const loadProfile = async (userId) => {
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("profiles")
     .select("*")
     .eq("id", userId)
@@ -71,14 +71,14 @@ export const isSessionGone = (error) => DEAD_SESSION_CODES.includes(error?.code)
 
 // Clears the dead login from this browser and returns to the login form.
 export const endStaleSession = async () => {
-  await supabase.auth.signOut({ scope: "local" });
+  await client.auth.signOut({ scope: "local" });
   forgetAdmin();
   window.location.assign("/members/?expired");
 };
 
 // Checks the stored login with the auth server; ends it if it's gone.
 export const verifySession = async () => {
-  const { error } = await supabase.auth.getUser();
+  const { error } = await client.auth.getUser();
   if (isSessionGone(error)) {
     await endStaleSession();
     return false;
@@ -119,7 +119,7 @@ export const authErrorMessage = (error) => {
 // confirmed, and sends anyone else to the login form.
 export const requireMember = (onMember) => {
   let started = false;
-  supabase.auth.onAuthStateChange((_event, session) => {
+  client.auth.onAuthStateChange((_event, session) => {
     // Deferred so handlers run after the login state has settled.
     setTimeout(async () => {
       announceAuthChange();
@@ -138,7 +138,7 @@ export const requireMember = (onMember) => {
 export const loadMemberNames = async (ids) => {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("member_names")
     .select("id, full_name, pronouns, is_admin")
     .in("id", unique);

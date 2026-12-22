@@ -1,6 +1,5 @@
-// Who can read and change what: the old Supabase row-level security and
-// column grants, one entry per table the pages query. `me` is the signed-in
-// member: { id, isAdmin }.
+// Who can read and change what: access rules, one entry per table
+// the pages query. `me` is the signed-in member: { id, isAdmin }.
 //
 // read(me)          -> SQL condition (+ params) limiting which rows are visible
 // insert.columns    -> what the page may send; everything else is set here

@@ -106,9 +106,9 @@ class SiteNav extends HTMLElement {
     signOut.textContent = "Sign out";
     signOut.addEventListener("click", async () => {
       // Loaded on demand so public pages don't pull in the members client.
-      const { supabase } = await import("/members/db.js?v=1");
+      const { client } = await import("/members/db.js?v=2");
       // Ends only this browser's login, not the member's other devices.
-      await supabase.auth.signOut();
+      await client.auth.signOut();
       try {
         localStorage.removeItem(ADMIN_KEY);
       } catch {}

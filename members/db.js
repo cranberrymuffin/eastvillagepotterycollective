@@ -1,8 +1,6 @@
 // The members portal's data client. Talks to the site's own Worker (/api),
-// which keeps the data in Cloudflare D1. It offers the same calls the pages
-// used with supabase-js, so they work unchanged:
-// supabase.from(table)…, supabase.auth.*, plus supabase.api() for other
-// Worker endpoints.
+// which keeps the data in Cloudflare D1: client.from(table)…, client.auth.*,
+// and client.api() for other Worker endpoints.
 // Every call resolves to { data, error }.
 
 const request = async (method, path, body, headers = {}) => {
@@ -228,7 +226,7 @@ const auth = {
   },
 };
 
-export const supabase = {
+export const client = {
   from: (table) => new Query(table),
   // Other Worker endpoints, e.g. api("billing/send", { month }).
   api: (path, body = {}) => request("POST", path, body),

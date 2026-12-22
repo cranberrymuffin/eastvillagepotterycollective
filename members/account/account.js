@@ -1,5 +1,5 @@
 import {
-  supabase,
+  client,
   emailRedirectTo,
   announceAuthChange,
   showNotConfigured,
@@ -10,14 +10,14 @@ import {
   isSessionGone,
   endStaleSession,
   verifySession,
-} from "../shared.js?v=4";
+} from "../shared.js?v=5";
 
 const accountView = document.querySelector("#account-view");
 const profileForm = document.querySelector("#profile-form");
 const emailForm = document.querySelector("#email-form");
 const passwordForm = document.querySelector("#password-form");
 
-if (!supabase) {
+if (!client) {
   showNotConfigured();
   throw new Error("Members API client is missing");
 }
@@ -50,7 +50,7 @@ const start = async (sessionUser) => {
   }
 };
 
-supabase.auth.onAuthStateChange((_event, session) => {
+client.auth.onAuthStateChange((_event, session) => {
   // Deferred so handlers run after the login state has settled.
   setTimeout(() => {
     announceAuthChange();
@@ -68,7 +68,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
 
 // Updates the member's profile row and refreshes the page from the result.
 const saveProfile = async (form, changes, successMessage) => {
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("profiles")
     .update(changes)
     .eq("id", user.id)
@@ -109,7 +109,7 @@ emailForm.addEventListener("submit", (event) => {
   }
 
   withForm(emailForm, "Saving…", async () => {
-    const { data, error } = await supabase.auth.updateUser(
+    const { data, error } = await client.auth.updateUser(
       { email },
       { emailRedirectTo },
     );
@@ -146,7 +146,7 @@ passwordForm.addEventListener("submit", (event) => {
   }
 
   withForm(passwordForm, "Saving…", async () => {
-    const { error } = await supabase.auth.updateUser({
+    const { error } = await client.auth.updateUser({
       password: data.get("password"),
     });
     if (isSessionGone(error)) {
