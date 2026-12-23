@@ -73,7 +73,7 @@ export const TABLES = {
   pieces: {
     columns: [
       "id", "piece_number", "user_id", "title", "description", "length_in", "width_in",
-      "height_in", "firing_type", "rate", "submitted_at", "edited_at",
+      "height_in", "firing_type", "rate", "submitted_at", "edited_at", "bill_id",
     ],
     read: ownOrAdmin("user_id"),
     insert: {
@@ -115,8 +115,7 @@ export const TABLES = {
 
   // Bills already emailed, written by the Worker's billing job.
   monthly_bills: {
-    columns: ["user_id", "month", "firing_count", "total_cents", "sent_at"],
-    noId: true,
+    columns: ["id", "user_id", "month", "firing_count", "total_cents", "sent_at", "resent_at"],
     read: ownOrAdmin("user_id"),
   },
 

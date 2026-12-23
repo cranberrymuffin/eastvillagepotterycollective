@@ -3,7 +3,7 @@
 import { handleAuth, currentUser, AuthError } from "./auth.js";
 import { runQuery } from "./db.js";
 import { PolicyError } from "./policies.js";
-import { sendMonthlyBills, monthToBillNow } from "./billing.js";
+import { sendMonthlyBills, resendBill, monthToBillNow } from "./billing.js";
 import { sendEmail } from "./email.js";
 
 
@@ -84,6 +84,11 @@ async function handleApi(env, request, url, ctx) {
     if (!requireMember(me).isAdmin) throw new PolicyError("Only the studio can send bills");
     const { month } = await request.json();
     return json({ data: await sendMonthlyBills(env, month) });
+  }
+  if (path === "billing/resend" && request.method === "POST") {
+    if (!requireMember(me).isAdmin) throw new PolicyError("Only the studio can send bills");
+    const { bill_id } = await request.json();
+    return json({ data: await resendBill(env, bill_id) });
   }
   return errorBody("not_found", "Not found", 404);
 }

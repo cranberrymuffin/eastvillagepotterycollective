@@ -55,7 +55,7 @@ const shortDateTime = (iso) =>
   });
 
 const PIECE_COLUMNS =
-  "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, rate, submitted_at, edited_at";
+  "id, piece_number, user_id, title, length_in, width_in, height_in, firing_type, rate, submitted_at, edited_at, bill_id";
 
 // Registering a member ---------------------------------------------------------
 // Registering an email lets that person create their own account on the
@@ -184,20 +184,48 @@ const renderPiece = (piece) => {
   return item;
 };
 
-const renderMember = (member, pieces, bill) => {
+// One bill sent to a member, with a button to email it again.
+const renderBill = (bill, member) => {
+  const form = el("form", "member-form");
+  const describe = (resentAt) => `Bill for ${formatMoney(bill.total_cents / 100)} (${firingCount(bill.firing_count)}), sent ${shortDateTime(bill.sent_at)}${resentAt ? `, resent ${shortDateTime(resentAt)}` : ""}`;
+  const note = el("p", "field-note", describe(bill.resent_at));
+  const button = el("button", "button button-quiet", "Resend bill");
+  button.type = "submit";
+  const status = el("p", "form-status");
+  status.setAttribute("role", "status");
+  form.append(note, button, status);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!window.confirm(`Email this ${formatMoney(bill.total_cents / 100)} bill to ${member.email} again?`)) return;
+    withForm(form, "Sending…", async () => {
+      const { data, error } = await client.api("billing/resend", { bill_id: bill.id });
+      if (error) console.error(error);
+      if (data?.sent) {
+        note.textContent = describe(new Date());
+        setStatus(form, `Sent again to ${data.to}.`);
+      } else if (data && !data.emailConfigured) setStatus(form, "Email isn't set up yet, so it wasn't sent.", true);
+      else setStatus(form, error?.code === "bill_changed" ? error.message : "Couldn't resend it. Please try again.", true);
+    });
+  });
+  return form;
+};
+
+const renderMember = (member, pieces, bills) => {
   const details = el("details", "admin-member");
   const summary = el("summary");
   summary.append(
     el("strong", null, member.full_name || member.email),
     el("span", "admin-member-meta", countSummary(pieces)),
   );
-  if (bill) {
-    summary.append(
-      el("span", "admin-member-meta", `Billed ${formatMoney(bill.total_cents / 100)} on ${shortDate(bill.sent_at)}`),
-    );
-  }
+  // Firings here can be on a later month's bill, so go by each one's bill_id.
+  const unbilled = pieces.filter((piece) => !piece.bill_id);
+  const billing = [];
+  if (bills.length) billing.push(`Billed ${formatMoney(bills.reduce((sum, bill) => sum + bill.total_cents, 0) / 100)}`);
+  if (unbilled.length) billing.push(`${formatMoney(totalCost(unbilled))} not billed yet`);
+  else if (pieces.length && !bills.length) billing.push("Billed with another month");
+  if (billing.length) summary.append(el("span", "admin-member-meta", billing.join(" · ")));
   const body = el("div", "admin-member-body");
-  body.append(el("p", "field-note", member.email));
+  body.append(el("p", "field-note", member.email), ...bills.map((bill) => renderBill(bill, member)));
   if (pieces.length) {
     const list = el("ul", "kiln-list");
     list.append(...pieces.map(renderPiece));
@@ -226,7 +254,10 @@ async function loadMembers() {
       .gte("submitted_at", start)
       .lt("submitted_at", end)
       .order("submitted_at", { ascending: false }),
-    client.from("monthly_bills").select("user_id, total_cents, sent_at").eq("month", month),
+    client.from("monthly_bills")
+      .select("id, user_id, firing_count, total_cents, sent_at, resent_at")
+      .eq("month", month)
+      .order("sent_at"),
   ]);
   if (error || piecesError) {
     console.error(error ?? piecesError);
@@ -236,7 +267,6 @@ async function loadMembers() {
   }
 
   sendBillsButton.textContent = `Email bills for ${monthLabel(month)}`;
-  const billFor = new Map((bills ?? []).map((bill) => [bill.user_id, bill]));
   monthTotal.textContent = pieces.length
     ? `${monthLabel(month)}: ${firingCount(pieces.length)} · ${formatMoney(totalCost(pieces))} in all`
     : `${monthLabel(month)}: no firings logged.`;
@@ -249,7 +279,7 @@ async function loadMembers() {
         renderMember(
           member,
           pieces.filter((piece) => piece.user_id === member.id),
-          billFor.get(member.id),
+          (bills ?? []).filter((bill) => bill.user_id === member.id),
         ),
       );
       return item;
@@ -319,7 +349,7 @@ zelleForm.addEventListener("submit", (event) => {
 sendBillsForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const month = monthInput.value || monthKey();
-  if (!window.confirm(`Email bills for ${monthLabel(month)} to members who haven't been billed for it yet?`)) return;
+  if (!window.confirm(`Email bills for ${monthLabel(month)} to members with firings that haven't been billed yet?`)) return;
   withForm(sendBillsForm, "Sending bills…", async () => {
     const { data, error } = await client.api("billing/send", { month });
     if (error) {
@@ -335,9 +365,7 @@ sendBillsForm.addEventListener("submit", (event) => {
     } else if (data.sent) {
       message = `Sent ${data.sent} bill${data.sent === 1 ? "" : "s"} for ${monthLabel(month)}.`;
     } else {
-      message = data.alreadyBilled
-        ? `No bills to send: everyone with firings in ${monthLabel(month)} has already been billed.`
-        : `No firings were logged in ${monthLabel(month)}, so there's nothing to bill.`;
+      message = `No bills to send: there are no unbilled firings through ${monthLabel(month)}.`;
     }
     setStatus(sendBillsForm, message, Boolean(data.failed) || !data.emailConfigured);
     loadMembers();

@@ -70,8 +70,8 @@
             <h2 id="billing-heading">Billing</h2>
             <p>
               Bills go out automatically at 11:55pm on the last day of each
-              month: every member who logged firings that month is emailed an
-              itemized bill with their total and where to pay.
+              month: every member with firings that haven't been billed yet is
+              emailed an itemized bill with their total and where to pay.
             </p>
             <form class="member-form" id="zelle-form">
               <label class="field">
@@ -104,10 +104,11 @@
                 Email bills for this month
               </button>
               <p class="field-note">
-                Sends a bill to each member with firings in the month shown
-                who hasn't been billed for it yet. You don't need this
-                normally, since bills go out on their own at month's end; use
-                it to send early or catch someone up.
+                Sends each member a bill for their firings, up to the end of
+                the month shown, that haven't been billed yet. You don't need
+                this normally, since bills go out on their own at month's end;
+                use it to send early or catch someone up. To send a bill
+                again, open the member below and choose Resend bill.
               </p>
               <p class="form-status" role="status" aria-live="polite"></p>
             </form>
@@ -118,6 +119,6 @@
       </article>
     </main>
     <script type="module" src="/components/site-nav.js?v=9"></script>
-    <script type="module" src="/members/admin/admin.js?v=14"></script>
+    <script type="module" src="/members/admin/admin.js?v=15"></script>
   </body>
 </html>
